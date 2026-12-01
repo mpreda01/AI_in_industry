@@ -41,18 +41,18 @@ not against a previous run of this script's --output-root: an older flat
 a different range/encoding it cannot be losslessly reused - point --synscapes-root
 at the original data again.
 
-Typical usage:
-  python3 preprocess_synscapes.py \
+Typical usage (absolute paths; the script can be run from any directory):
+  python3 /abs/path/to/part_1/source/datasets/preprocess_synscapes.py \
       --synscapes-root /path/to/synscapes \
       --output-root    /path/to/miniscapes \
+      --labels-py      /abs/path/to/part_1/labels.py \
       --rgb-source rgb \
       --split-seed 42 \
       --workers 8
 
   # Quick smoke test of the pipeline (still requires all 25000 raw images to be
   # present, since the split is always computed over the full set; only the
-  # first N tasks are actually processed):
-  python3 preprocess_synscapes.py --synscapes-root ... --output-root ... --rgb-source rgb --split-seed 42 --limit 200
+  # first N tasks are actually processed): add --limit 200 to the command above.
 """
 
 import argparse
@@ -66,12 +66,12 @@ import cv2
 import imageio.v3 as iio
 import numpy as np
 
-# This script lives at the repo root, next to `source/`: make sure it can be
-# imported even when run directly (`python3 preprocess_synscapes.py`) rather
-# than as `python -m`.
-_REPO_ROOT = Path(__file__).resolve().parent
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
+# This script lives in part_1/source/datasets/: put part_1/ (the parent of `source/`)
+# on sys.path so the `source.*` imports work when the file is run directly from any
+# directory, not only as `python -m` from part_1/.
+_PART1_ROOT = Path(__file__).resolve().parents[2]
+if str(_PART1_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PART1_ROOT))
 
 from source.datasets.dataset_miniscapes import DatasetMiniscapes
 from source.datasets.definitions import SPLIT_TRAIN, SPLIT_VALID, SPLIT_TEST
@@ -82,7 +82,7 @@ from source.datasets.definitions import SPLIT_TRAIN, SPLIT_VALID, SPLIT_TEST
 SPLIT_COUNTS = {SPLIT_TRAIN: 20000, SPLIT_VALID: 2500, SPLIT_TEST: 2500}
 
 
-# labels.py must be next to this script, or pass --labels-py to point elsewhere.
+# labels.py (part_1/labels.py) is passed explicitly with --labels-py.
 def load_labels_module(labels_py_path: Path):
     import importlib.util
     spec = importlib.util.spec_from_file_location("cityscapes_labels", labels_py_path)
@@ -286,8 +286,8 @@ def main():
                         help="Root of the ORIGINAL Synscapes dataset (contains img/ and meta/). Never written to.")
     parser.add_argument("--output-root", required=True, type=Path,
                         help="Output root, filled with the Miniscapes layout (<split>/{rgb,semseg,depth}/).")
-    parser.add_argument("--labels-py", type=Path, default=Path(__file__).parent / "labels.py",
-                        help="Path to Cityscapes' labels.py (default: next to this script).")
+    parser.add_argument("--labels-py", required=True, type=Path,
+                        help="Path to Cityscapes' labels.py (part_1/labels.py).")
     parser.add_argument("--rgb-source", choices=["rgb", "rgb-2k"], required=True,
                         help="Which Synscapes RGB folder to use. Only 'rgb' (native 1440x720) is "
                              "implemented; 'rgb-2k' is refused for now, see the module docstring.")
@@ -309,7 +309,7 @@ def main():
     if not args.synscapes_root.exists():
         sys.exit(f"Error: --synscapes-root does not exist: {args.synscapes_root}")
     if not args.labels_py.exists():
-        sys.exit(f"Error: labels.py not found at {args.labels_py} (use --labels-py to point elsewhere).")
+        sys.exit(f"Error: --labels-py does not exist: {args.labels_py}")
     if args.rgb_source == "rgb-2k":
         sys.exit(
             "Error: --rgb-source rgb-2k is not supported yet. Synscapes only ships class/ and depth/ "

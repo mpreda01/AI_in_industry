@@ -1,14 +1,16 @@
 # Experiment configuration: multi-task semantic segmentation + monocular depth estimation.
 #
-# One experiment = one complete, versioned config file: copy this file to configs/<experiment>.yaml and edit it.
+# Reference file: documents every key. Its values are those of configs/adaptive_depth.yaml.
+# One experiment = one complete, versioned config file in configs/<experiment>.yaml; runs use those files.
 # Every key is required (there are no hidden defaults); unknown keys and wrong types are rejected at start-up.
-# Run with:
-#     python -m source.scripts.train --config config.yaml
-# Single values can be overridden from the command line, e.g. for a sweep:
-#     python -m source.scripts.train --config config.yaml optimization.optimizer_lr=0.001 experiment.tasks=[semseg]
+# Paths must be absolute, including the --config argument; relative paths are rejected.
+# Run with (from part_1/):
+#     python -m source.scripts.train --config /abs/path/to/part_1/configs/<experiment>.yaml
+# Single values can be overridden from the command line, e.g. for a quick test:
+#     python -m source.scripts.train --config /abs/path/to/part_1/configs/joint.yaml optimization.num_epochs=1
 #
 # Environment variables ($VAR / ${VAR}) are expanded when the file is loaded; an unset variable is an error.
-# Keys marked [OPEN] are open decisions from CLAUDE.md: the value is the template default, not a tuned choice.
+# Keys marked [OPEN] keep the template default, not a tuned value.
 # Full documentation: doc/training_system.md
 
 experiment:
@@ -23,15 +25,15 @@ experiment:
 
 # --- Paths ------------------------------------------------------------------------------------
 paths:
-  # Root of the dataset (contains train/ val/ test/). Read from the environment, never hardcoded.
-  dataset_root: ${DATASET_ROOT}
+  # Root of the processed dataset (contains train/ val/ test/). Absolute path, read-only.
+  dataset_root: /scratch.hpc/matteo.preda/industry/synscapes/synscapes_processed
   # Each run creates <output_dir>/<experiment.name>_seed<seed>_<timestamp>/ and never overwrites another run.
-  output_dir: ${SAVEDIR}
+  output_dir: /scratch.hpc/marco.zocco2/industry/runs
 
 # --- Dataset ----------------------------------------------------------------------------------
 data:
   dataset: miniscapes           # Synscapes subset; the split (20000/2500/2500) is fixed by the directory layout
-  workers: 16
+  workers: 4                    # keep equal to the CPUs requested by the job
   workers_validation: 4
   batch_size_validation: 8
 
@@ -112,14 +114,15 @@ trainer:
 
 # --- Weights & Biases -------------------------------------------------------------------------
 wandb:
-  mode: online                  # online | offline (sync later) | disabled (no W&B logger, local CSV only)
+  mode: offline                 # online | offline (sync later) | disabled (no W&B logger, local CSV only)
   project: AI_in_industry
   entity: null                  # team/user name, or null for the default account
-  group: null                   # groups related runs (e.g. "joint" seeds) for comparison in the W&B UI
+  group: adaptive_depth         # groups related runs (the seeds of one experiment) in the W&B UI
   tags: []
   notes: null
-  # File holding the API key (never commit a real key). The WANDB_API_KEY environment variable wins.
-  key_file: wandb.key
+  # Absolute path of a file holding the API key, or null (never commit a real key). WANDB_API_KEY wins.
+  # Offline mode needs no key.
+  key_file: null
 
 # --- Visualization (W&B images of predictions) ------------------------------------------------
 visualization:

@@ -1,0 +1,78 @@
+# baseline_depth: single-task baseline, depth only (DeepLabV3+).
+# First-round equivalent: results/training/baselione_depth_seed42_20260929-161735/ (that run's config file was not kept;
+# the settings are reconstructed from doc/stato_progetto_part1.md section 5 and config.yaml at 7124670).
+# Every key is required; each key is documented in config.yaml and doc/training_system.md section 3.
+# Paths are absolute. Run from part_1/:
+#     python -m source.scripts.train --config /abs/path/to/part_1/configs/baseline_depth.yaml
+
+experiment:
+  name: baseline_depth
+  seed: 42
+  tasks: [depth]
+  resume: null
+paths:
+  dataset_root: /scratch.hpc/matteo.preda/industry/synscapes/synscapes_processed
+  output_dir: /scratch.hpc/marco.zocco2/industry/runs
+data:
+  dataset: miniscapes
+  workers: 4
+  workers_validation: 4
+  batch_size_validation: 8
+model:
+  model_name: deeplabv3p
+  model_encoder_name: resnet18
+  pretrained: false
+  num_bins: 256
+  num_heads: 8
+  expansion: 2
+  num_transformer_layers: 2
+optimization:
+  num_epochs: 50
+  batch_size: 64
+  optimizer: adam
+  optimizer_lr: 0.0001
+  optimizer_momentum: 0.9
+  optimizer_weight_decay: 0.001
+  optimizer_float_16: false
+  lr_scheduler: poly
+  lr_scheduler_power: 0.9
+loss:
+  loss_weight_semseg: 0.5
+  loss_weight_depth: 0.5
+  loss_weight_aux: 1.0
+  depth_loss: l1
+  normalize_depth_loss: true
+augmentation:
+  aug_input_crop_size: 256
+  aug_geom_scale_min: 1.0
+  aug_geom_scale_max: 1.0
+  aug_geom_tilt_max_deg: 0.0
+  aug_geom_wiggle_max_ratio: 0.0
+  aug_geom_reflect: false
+trainer:
+  accelerator: auto
+  devices: auto
+  log_every_n_steps: 50
+  num_sanity_val_steps: 1
+  limit_train_batches: null
+  limit_val_batches: null
+  limit_test_batches: null
+  checkpoint_monitor: metrics_task_depth/si_log_rmse
+  checkpoint_mode: min
+  save_last_checkpoint: true
+  test_after_fit: true
+wandb:
+  mode: offline
+  project: AI_in_industry
+  entity: null
+  group: baseline_depth
+  tags: []
+  notes: null
+  key_file: null
+visualization:
+  num_steps_visualization_first: 100
+  num_steps_visualization_interval: 1000
+  visualize_num_samples_in_batch: 8
+  visualize_img_grid_width: 8
+  observe_train_ids: [0, 100]
+  observe_valid_ids: [0, 100]

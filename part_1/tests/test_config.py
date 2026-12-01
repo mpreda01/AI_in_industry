@@ -1,4 +1,5 @@
 import copy
+import glob
 import os
 
 import pytest
@@ -6,21 +7,58 @@ import yaml
 
 from source.utils.config import build_config, config_to_nested, parse_overrides, load_config
 
-CONFIG_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.yaml')
+PART1_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REFERENCE_CONFIG = os.path.join(PART1_DIR, 'config.yaml')
+EXPERIMENT_CONFIGS = sorted(glob.glob(os.path.join(PART1_DIR, 'configs', '*.yaml')))
+# Fixed base for the tests: a versioned experiment file whose model and tasks do not change.
+BASE_CONFIG = os.path.join(PART1_DIR, 'configs', 'joint.yaml')
+
+# Keys that define an experiment; every other key must be identical across the experiment configs.
+EXPERIMENT_DEFINING_KEYS = {'name', 'tasks', 'model_name', 'trainer_checkpoint_monitor', 'trainer_checkpoint_mode',
+                            'wandb_group'}
 
 
-@pytest.fixture()
-def raw(monkeypatch, tmp_path):
-    monkeypatch.setenv('DATASET_ROOT', str(tmp_path / 'data'))
-    monkeypatch.setenv('SAVEDIR', str(tmp_path / 'out'))
-    with open(CONFIG_PATH) as f:
+def _read(path):
+    with open(path) as f:
         return yaml.safe_load(f)
 
 
-def test_repo_config_is_valid_and_flattened(raw, tmp_path):
-    cfg = build_config(raw)
-    # the values of the repo config change with the experiment: check structure, not values
+@pytest.fixture()
+def raw(tmp_path):
+    raw = _read(BASE_CONFIG)
+    raw['paths'] = {'dataset_root': str(tmp_path / 'data'), 'output_dir': str(tmp_path / 'out')}
+    return raw
+
+
+def test_experiment_configs_exist():
+    names = {os.path.splitext(os.path.basename(p))[0] for p in EXPERIMENT_CONFIGS}
+    assert {'baseline_semseg', 'baseline_depth', 'joint', 'branched', 'adaptive_depth'} <= names
+
+
+@pytest.mark.parametrize('path', [REFERENCE_CONFIG] + EXPERIMENT_CONFIGS, ids=os.path.basename)
+def test_repo_configs_are_valid_with_absolute_paths(path):
+    cfg = build_config(_read(path))
+    assert os.path.isabs(cfg.dataset_root) and os.path.isabs(cfg.output_dir)
     assert set(cfg.tasks) <= {'semseg', 'depth'} and isinstance(cfg.optimizer_lr, float)
+
+
+@pytest.mark.parametrize('path', EXPERIMENT_CONFIGS, ids=os.path.basename)
+def test_experiment_name_matches_file_name(path):
+    # the run directory is named after experiment.name: it must identify the config file
+    assert build_config(_read(path)).name == os.path.splitext(os.path.basename(path))[0]
+
+
+def test_experiment_configs_share_the_same_setup():
+    """Compared runs may differ only in the keys that define the experiment (no hidden confounders)."""
+    base = vars(build_config(_read(BASE_CONFIG)))
+    for path in [REFERENCE_CONFIG] + EXPERIMENT_CONFIGS:
+        other = vars(build_config(_read(path)))
+        differing = {k for k in base if base[k] != other[k]}
+        assert differing <= EXPERIMENT_DEFINING_KEYS, (os.path.basename(path), differing - EXPERIMENT_DEFINING_KEYS)
+
+
+def test_config_is_flattened(raw, tmp_path):
+    cfg = build_config(raw)
     assert cfg.wandb_mode in ('online', 'offline', 'disabled') and hasattr(cfg, 'trainer_accelerator')
     assert cfg.dataset_root == str(tmp_path / 'data')
     assert cfg.output_dir == str(tmp_path / 'out')
@@ -65,17 +103,60 @@ def test_missing_key_is_rejected(raw):
         build_config(raw)
 
 
+def test_environment_variables_are_expanded(raw, monkeypatch, tmp_path):
+    monkeypatch.setenv('DATASET_ROOT', str(tmp_path / 'from_env'))
+    raw['paths']['dataset_root'] = '${DATASET_ROOT}'
+    assert build_config(raw).dataset_root == str(tmp_path / 'from_env')
+
+
 def test_unset_environment_variable_is_an_error(raw, monkeypatch):
-    monkeypatch.delenv('DATASET_ROOT')
+    monkeypatch.delenv('DATASET_ROOT', raising=False)
+    raw['paths']['dataset_root'] = '${DATASET_ROOT}'
     with pytest.raises(ValueError, match='DATASET_ROOT'):
         build_config(raw)
 
 
-def test_load_config_from_command_line(monkeypatch, tmp_path):
-    monkeypatch.setenv('DATASET_ROOT', str(tmp_path))
-    monkeypatch.setenv('SAVEDIR', str(tmp_path))
-    cfg = load_config(['--config', CONFIG_PATH, 'experiment.seed=7'])
+@pytest.mark.parametrize('override', [
+    'paths.dataset_root=data',
+    'paths.dataset_root=./data',
+    'paths.output_dir=out',
+    'paths.output_dir=~/out',             # '~' depends on HOME and is not expanded
+    'experiment.resume=last.ckpt',
+    'wandb.key_file=wandb.key',
+])
+def test_relative_paths_are_rejected(raw, override):
+    key = override.split('=', 1)[0]
+    with pytest.raises(ValueError, match=f'{key}.*absolute'):
+        build_config(raw, parse_overrides([override]))
+
+
+def test_environment_variable_with_a_relative_path_is_rejected(raw, monkeypatch):
+    monkeypatch.setenv('DATASET_ROOT', 'relative/data')
+    raw['paths']['dataset_root'] = '${DATASET_ROOT}'
+    with pytest.raises(ValueError, match='absolute'):
+        build_config(raw)
+
+
+def test_absolute_optional_paths_are_accepted_and_normalized(raw, tmp_path):
+    cfg = build_config(raw, parse_overrides([
+        f'experiment.resume={tmp_path}/runs/../last.ckpt', f'wandb.key_file={tmp_path}/key']))
+    assert cfg.resume == str(tmp_path / 'last.ckpt')
+    assert cfg.wandb_key_file == str(tmp_path / 'key')
+
+
+def test_load_config_from_command_line(raw, tmp_path):
+    path = tmp_path / 'experiment.yaml'
+    path.write_text(yaml.safe_dump(raw))
+    cfg = load_config(['--config', str(path), 'experiment.seed=7'])
     assert cfg.seed == 7
+    assert cfg.config_path == str(path)
+
+
+def test_relative_config_file_path_is_rejected(raw, tmp_path, monkeypatch):
+    (tmp_path / 'experiment.yaml').write_text(yaml.safe_dump(raw))
+    monkeypatch.chdir(tmp_path)  # the relative path would resolve here: it must still be refused
+    with pytest.raises(ValueError, match='--config.*absolute'):
+        load_config(['--config', 'experiment.yaml'])
 
 
 def test_checkpoint_monitor_must_belong_to_a_trained_task(raw):

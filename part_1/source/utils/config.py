@@ -1,10 +1,12 @@
 """
 YAML based configuration of a training run.
 
-One experiment = one complete YAML file (see ``config.yaml`` in the repository root). The file is grouped in
-sections for readability; the loader validates it against ``SCHEMA`` below (unknown, missing or badly typed keys
-are errors) and flattens it into a single ``argparse.Namespace`` so the rest of the code reads ``cfg.optimizer_lr``,
-``cfg.tasks``, ... Individual values can be overridden from the command line with ``section.key=value``.
+One experiment = one complete YAML file (``configs/<experiment>.yaml``; ``config.yaml`` documents every key). The
+file is grouped in sections for readability; the loader validates it against ``SCHEMA`` below (unknown, missing or
+badly typed keys are errors) and flattens it into a single ``argparse.Namespace`` so the rest of the code reads
+``cfg.optimizer_lr``, ``cfg.tasks``, ... Individual values can be overridden from the command line with
+``section.key=value``. Paths (the config file and every path key) must be absolute: a relative path would depend on
+the current directory.
 """
 import argparse
 import json
@@ -17,8 +19,11 @@ import yaml
 from source.datasets.definitions import MOD_SEMSEG, MOD_DEPTH
 
 
-def expandpath(path):
-    return os.path.abspath(os.path.expandvars(os.path.expanduser(path)))
+def check_absolute_path(where, path):
+    """Return the normalized path; raise if it is relative ('~' is not expanded, so '~/x' is relative too)."""
+    if not os.path.isabs(path):
+        raise ValueError(f'{where} must be an absolute path, got "{path}"')
+    return os.path.normpath(path)
 
 
 def str2bool(v):
@@ -270,9 +275,11 @@ def build_config(raw, overrides=()):
             assert name not in flat, f'Config key collision on "{name}"'
             flat[name] = value
 
-    for key in PATH_KEYS:
-        if flat[key] is not None:
-            flat[key] = expandpath(flat[key])
+    for section, keys in SCHEMA.items():
+        for key in keys:
+            name = _flat_name(section, key)
+            if name in PATH_KEYS and flat[name] is not None:
+                flat[name] = check_absolute_path(f'Config value "{section}.{key}"', flat[name])
 
     cfg = argparse.Namespace(**flat)
     validate_config(cfg)
@@ -360,19 +367,20 @@ def load_config(argv=None):
         description='Train a model described by a YAML config file.',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument('--config', type=str, required=True, help='Path to the experiment YAML file')
+    parser.add_argument('--config', type=str, required=True, help='Absolute path to the experiment YAML file')
     parser.add_argument(
         'overrides', nargs='*', metavar='section.key=value',
         help='Override individual config values, e.g. optimization.optimizer_lr=0.001 experiment.tasks=[semseg]')
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
 
-    with open(os.path.expanduser(args.config)) as f:
+    config_path = check_absolute_path('--config', args.config)
+    with open(config_path) as f:
         raw = yaml.safe_load(f)
     if not isinstance(raw, dict):
-        raise ValueError(f'Config file {args.config} must contain a YAML mapping')
+        raise ValueError(f'Config file {config_path} must contain a YAML mapping')
 
     cfg = build_config(raw, parse_overrides(args.overrides))
-    cfg.config_path = os.path.abspath(args.config)
+    cfg.config_path = config_path
     return cfg
 
 

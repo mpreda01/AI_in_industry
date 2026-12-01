@@ -9,15 +9,15 @@ import yaml
 
 from source.scripts.train import main
 
-CONFIG_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.yaml')
+# Fixed base: a versioned experiment file (joint model, both tasks); the tests override what they change.
+CONFIG_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'configs', 'joint.yaml')
 
 
 def run_training(tiny_dataset, tmp_path, monkeypatch, *extra):
-    monkeypatch.setenv('DATASET_ROOT', tiny_dataset)
-    monkeypatch.setenv('SAVEDIR', str(tmp_path / 'out'))
     argv = [
         '--config', CONFIG_PATH,
-        'experiment.tasks=[semseg, depth]',  # the repo config may describe another experiment
+        f'paths.dataset_root={tiny_dataset}', f'paths.output_dir={tmp_path / "out"}',
+        'experiment.tasks=[semseg, depth]', 'trainer.test_after_fit=true',
         'data.workers=0', 'data.workers_validation=0', 'data.batch_size_validation=2',
         'optimization.batch_size=4', 'optimization.num_epochs=2', 'optimization.optimizer_lr=0.001',
         'augmentation.aug_input_crop_size=64',
@@ -86,7 +86,7 @@ def test_single_task_baselines_run(tiny_dataset, tmp_path, monkeypatch, cpu_only
 
 
 def test_joint_model_overfits_a_tiny_dataset(tiny_dataset, tmp_path, monkeypatch, cpu_only):
-    """Smoke test required by CLAUDE.md: the training loss must go down on a handful of images."""
+    """Smoke test: the training loss must go down on a handful of images."""
     run_dir = run_training(
         tiny_dataset, tmp_path, monkeypatch, 'optimization.num_epochs=40', 'trainer.test_after_fit=false',
         'trainer.num_sanity_val_steps=0')
@@ -103,8 +103,8 @@ def test_joint_model_overfits_a_tiny_dataset(tiny_dataset, tmp_path, monkeypatch
 
 
 def test_branched_model_runs_and_overfits_a_tiny_dataset(tiny_dataset, tmp_path, monkeypatch, cpu_only):
-    """Shape/contract check (separate semseg+depth heads, correct predictions/ dir) plus the CLAUDE.md
-    smoke test (loss must go down on a handful of images) for the branched architecture."""
+    """Shape/contract check (separate semseg+depth heads, correct predictions/ dir) plus the smoke test
+    (loss must go down on a handful of images) for the branched architecture."""
     run_dir = run_training(
         tiny_dataset, tmp_path, monkeypatch, 'model.model_name=deeplabv3p_multitask',
         'optimization.num_epochs=40', 'trainer.num_sanity_val_steps=0')
