@@ -27,6 +27,8 @@ source/scripts/train.py ──────────────────�
 | `source/losses/` | `CrossEntropyLoss`, `MaskedDepthRegressionLoss` (L1/L2), `SILogLoss` (still a stub). |
 | `source/utils/` | `config.py` (YAML loader), `metrics.py` (mIoU, depth metrics), `helpers.py` (model / dataset / optimizer registries), transforms, visualization. |
 | `source/scripts/train.py` | The single entry point for every experiment. |
+| `cluster/`, `doc/dataset.md` | Giano scripts (environment, virtualenv, Synscapes download / extraction / preprocessing) and the procedure that uses them. |
+| `source/datasets/dataset_files.py`, `source/scripts/check_dataset_files.py` | File-level check of the raw Synscapes subset and of the processed dataset (names, counts, empty files). |
 | `configs/` | One complete config per experiment: **all** training parameters of a run live in its file. |
 | `config.yaml` | Reference config: documents every key in comments; its values are those of `configs/adaptive_depth.yaml`. |
 | `tests/` | pytest suite (config, shapes, losses, end-to-end smoke tests). |
@@ -209,7 +211,9 @@ Loss and evaluation as implemented:
 `python -m pytest -q` (CPU only, about two minutes; needs about 1 GB of temporary disk space for checkpoints). It covers:
 config loading and rejection of invalid configs (including relative paths), the files in `configs/` (valid, named after
 their experiment, identical except for the experiment-defining keys), output shapes of the joint model (19 + 1 channels),
-the depth loss against a numpy reference, the preprocessing script (runs from any directory, explicit `--labels-py`), and
+the depth loss against a numpy reference, the preprocessing script (runs from any directory, explicit `--labels-py`), the
+dataset file checks, the cluster scripts (path guard, download with resume and size checks against a local server, selective
+extraction with fresh file times, preprocessing job command and refusals; run with `PATH=/usr/bin:/bin`), and
 end-to-end runs on a synthetic dataset in the Miniscapes layout: joint / branched / semseg-only / depth-only runs,
 run-directory contents, a loss-decreases smoke test on 8 images, the auxiliary-loss hook, and offline W&B logging including
 images and histograms. The tests use `configs/joint.yaml` as their base and override what they change.

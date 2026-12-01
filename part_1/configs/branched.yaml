@@ -11,7 +11,7 @@ experiment:
   tasks: [semseg, depth]
   resume: null
 paths:
-  dataset_root: /scratch.hpc/matteo.preda/industry/synscapes/synscapes_processed
+  dataset_root: /scratch.hpc/marco.zocco2/industry/synscapes/processed
   output_dir: /scratch.hpc/marco.zocco2/industry/runs
 data:
   dataset: miniscapes

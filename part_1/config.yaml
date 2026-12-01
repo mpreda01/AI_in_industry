@@ -25,8 +25,8 @@ experiment:
 
 # --- Paths ------------------------------------------------------------------------------------
 paths:
-  # Root of the processed dataset (contains train/ val/ test/). Absolute path, read-only.
-  dataset_root: /scratch.hpc/matteo.preda/industry/synscapes/synscapes_processed
+  # Root of the processed dataset (contains train/ val/ test/), built by cluster/preprocess_synscapes.sbatch.
+  dataset_root: /scratch.hpc/marco.zocco2/industry/synscapes/processed
   # Each run creates <output_dir>/<experiment.name>_seed<seed>_<timestamp>/ and never overwrites another run.
   output_dir: /scratch.hpc/marco.zocco2/industry/runs
 
