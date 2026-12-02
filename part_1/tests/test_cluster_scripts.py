@@ -102,6 +102,10 @@ def make_chunks(folder, n_chunks=41):
                 info = tarfile.TarInfo(f'Synscapes/{sub}/{i}.{ext}')
                 info.size, info.mtime = len(data), ARCHIVE_MTIME
                 tar.addfile(info, io.BytesIO(data))
+        for name in ('img/rgb/._1.png', 'img/class/._2.png'):  # macOS metadata entries, as in the real archive
+            info = tarfile.TarInfo(f'Synscapes/{name}')
+            info.size, info.mtime = 4, ARCHIVE_MTIME
+            tar.addfile(info, io.BytesIO(b'meta'))
     blob = buf.getvalue()
     size = -(-len(blob) // n_chunks)
     folder.mkdir(parents=True, exist_ok=True)
@@ -278,6 +282,7 @@ def test_extract_selected_folders_with_fresh_times(fake):
     times = [os.stat(root / 'img' / d / f).st_mtime for d in ('rgb', 'class', 'depth')
              for f in os.listdir(root / 'img' / d)]
     assert len(times) == 3 * N_FILES and min(times) >= start - 5  # not the 2018 archive times
+    assert not list(root.rglob('._*'))  # macOS metadata entries excluded
 
     again = fake.run('extract_synscapes.sh')
     assert again.returncode == 1 and 'not empty' in again.stderr

@@ -50,7 +50,9 @@ cd /scratch.hpc/marco.zocco2/AI_in_industry && git status --short && git pull &&
 
 3. **Extraction** inside `tmux`: only `img/rgb`, `img/class`, `img/depth`, with the extraction time as file time
    (`tar --touch`; by default tar would restore the archive's old file times, which a purge based on file age could
-   remove). It ends with a check of file names and counts (25000 per folder). It refuses to run on a non-empty `raw/`.
+   remove). The archive also holds macOS metadata entries `._<number>.png` (18 in `img/rgb`, 1 in `img/class`, found on
+   2026-12-02); they are not images and are excluded (`--exclude='._*'`). The script ends with a check of file names
+   and counts (25000 per folder, no other entries). It refuses to run on a non-empty `raw/`.
 
     ```bash
     tmux new -s ai_in_industry_extract

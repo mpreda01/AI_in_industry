@@ -1,6 +1,7 @@
 #!/bin/bash
 # Extract only the folders the preprocessing reads (Synscapes/img/rgb, img/class, img/depth) from the downloaded
 # chunks into AII_RAW, with the extraction time as file time (tar --touch), then check the file names and counts.
+# macOS metadata entries ("._<name>", AppleDouble) present in the archive are not extracted.
 # Run on the login node inside tmux, after download_synscapes.sh:
 #     bash /scratch.hpc/marco.zocco2/AI_in_industry/part_1/cluster/extract_synscapes.sh
 # Refuses to run if AII_RAW is not empty.
@@ -41,7 +42,7 @@ exec > >(tee -a "$LOG") 2>&1
 echo "date: $(date -Is)  host: $(hostname)  chunks: $AII_CHUNKS  target: $AII_RAW"
 echo "members: ${MEMBERS[*]}"
 
-cat "${chunks[@]}" | tar -xzf - --touch --no-same-owner -C "$AII_RAW" "${MEMBERS[@]}"
+cat "${chunks[@]}" | tar -xzf - --touch --no-same-owner --exclude='._*' -C "$AII_RAW" "${MEMBERS[@]}"
 echo "$(date -Is) extraction finished"
 
 cd "$AII_PART1"
