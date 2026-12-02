@@ -1,0 +1,2338 @@
+{
+  "args": {
+    "dataset_root": "/scratch.hpc/marco.zocco2/industry/synscapes/processed",
+    "out_dir": "/scratch.hpc/marco.zocco2/industry/dataset_check_20261202",
+    "full": true,
+    "seed": 0,
+    "max_samples": 1000,
+    "align_samples": 50,
+    "num_overlays": 8,
+    "overlay_tile_width": 640,
+    "shift_radius": 6,
+    "depth_edge_log_threshold": 0.2,
+    "crop_size": 256,
+    "batch_size": 16,
+    "batch_size_validation": 8,
+    "loader_batches": 3,
+    "workers": 0,
+    "aug_geom_scale_min": 1.0,
+    "aug_geom_scale_max": 1.0,
+    "aug_geom_tilt_max_deg": 0.0,
+    "aug_geom_wiggle_max_ratio": 0.0,
+    "aug_geom_reflect": false
+  },
+  "results": {
+    "train": {
+      "files": {
+        "rgb": 20000,
+        "semseg": 20000,
+        "depth": 20000
+      },
+      "id_range": [
+        0,
+        19999
+      ],
+      "usable_samples": 20000,
+      "has_ground_truth": true,
+      "image_sizes": {
+        "1440x720": 1000
+      },
+      "class_pixel_fraction": {
+        "road": 0.2865611255787037,
+        "sidewalk": 0.06656530864197531,
+        "building": 0.2250680362654321,
+        "wall": 0.010945512152777778,
+        "fence": 0.011455921103395062,
+        "pole": 0.02073680362654321,
+        "traffic light": 0.003522949459876543,
+        "traffic sign": 0.005123464506172839,
+        "vegetation": 0.1408150607638889,
+        "terrain": 0.0076219039351851856,
+        "sky": 0.08188226658950618,
+        "person": 0.03190468846450617,
+        "rider": 0.008190004822530864,
+        "car": 0.05507067226080247,
+        "truck": 0.007888279320987655,
+        "bus": 0.010733241705246914,
+        "train": 0.01188792148919753,
+        "motorcycle": 0.006625189043209877,
+        "bicycle": 0.005271834490740741,
+        "ignore(255)": 0.0021298157793209877
+      },
+      "depth": {
+        "invalid_fraction": 0.09239099826388888,
+        "valid_mean_m": 26.890397249836937,
+        "valid_std_m": 28.78244499855589,
+        "mean_incl_invalid_zeros_m": 24.405966604211972,
+        "std_incl_invalid_zeros_m": 28.504818473693813,
+        "valid_min_m": 4.0,
+        "valid_max_m": 300.0,
+        "fraction_at_nearest_level": 4.822530864197531e-09,
+        "fraction_at_farthest_level": 0.00014559702932098766,
+        "percentiles_m": {
+          "p1": 4.847328186035156,
+          "p5": 5.707010269165039,
+          "p25": 8.55026912689209,
+          "p50": 16.493505477905273,
+          "p75": 33.83658981323242,
+          "p95": 82.82608795166016,
+          "p99": 138.5454559326172
+        }
+      },
+      "alignment_per_sample": {
+        "37": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2433594862743644
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.357745693959026
+          },
+          "road_row_vs_logdepth_corr": -0.9635379949636595
+        },
+        "460": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.0919346394775644
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2605670938686386
+          },
+          "road_row_vs_logdepth_corr": -0.9901792979467925
+        },
+        "1326": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.5475187228908038
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.6067470824091263
+          },
+          "road_row_vs_logdepth_corr": -0.9723049842595728
+        },
+        "2040": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.6204517024083924
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.7973897518193196
+          },
+          "road_row_vs_logdepth_corr": -0.9783991288606608
+        },
+        "2063": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.680400756114696
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.7391402765873558
+          },
+          "road_row_vs_logdepth_corr": -0.9690527210048033
+        },
+        "2416": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3992773326894006
+          },
+          "depth": {
+            "best_dy": -1,
+            "best_dx": 0,
+            "contrast": 1.4466481123026806
+          },
+          "road_row_vs_logdepth_corr": -0.9547174519141993
+        },
+        "3056": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4433495725063676
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.7140661391795873
+          },
+          "road_row_vs_logdepth_corr": -0.9653855213009578
+        },
+        "3107": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.33685181075412
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4228935033039982
+          },
+          "road_row_vs_logdepth_corr": -0.9600515475182645
+        },
+        "3236": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4027418271552583
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.6226080591113836
+          },
+          "road_row_vs_logdepth_corr": -0.9654609239386017
+        },
+        "3299": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2894156133977088
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.485116598585688
+          },
+          "road_row_vs_logdepth_corr": -0.9697548688736838
+        },
+        "4563": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4705217659478726
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4687828699376841
+          },
+          "road_row_vs_logdepth_corr": -0.9706070903829672
+        },
+        "4579": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2380767223247582
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2509579767897656
+          },
+          "road_row_vs_logdepth_corr": -0.9643363738024875
+        },
+        "4815": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2845851638705903
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4437185480561259
+          },
+          "road_row_vs_logdepth_corr": -0.9594577874579954
+        },
+        "6260": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.439488873518069
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.565943674884004
+          },
+          "road_row_vs_logdepth_corr": -0.9749900826268068
+        },
+        "6700": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.6802359602247725
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.8432947036357046
+          },
+          "road_row_vs_logdepth_corr": -0.9711447233379774
+        },
+        "7157": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": -1,
+            "contrast": 1.1926049814967894
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4699525907995323
+          },
+          "road_row_vs_logdepth_corr": -0.9538644314527241
+        },
+        "7992": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2078045611342407
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3114825235372938
+          },
+          "road_row_vs_logdepth_corr": -0.9561109087224031
+        },
+        "8208": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2405342420815602
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3922570172108055
+          },
+          "road_row_vs_logdepth_corr": -0.9628276618186863
+        },
+        "8484": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.595420874558963
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.8063090203638925
+          },
+          "road_row_vs_logdepth_corr": -0.9731927022925345
+        },
+        "8535": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.1418631777276436
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4820818297500167
+          },
+          "road_row_vs_logdepth_corr": -0.9749562472078733
+        },
+        "9235": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.564043465733777
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.706199455130467
+          },
+          "road_row_vs_logdepth_corr": -0.9821478722335082
+        },
+        "9938": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2013726033882006
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4458821448129309
+          },
+          "road_row_vs_logdepth_corr": -0.9592648340086345
+        },
+        "10162": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.714233003069808
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5774072205008325
+          },
+          "road_row_vs_logdepth_corr": -0.9729581397241709
+        },
+        "10361": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2216330952171204
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.289533685360007
+          },
+          "road_row_vs_logdepth_corr": -0.9492291076727741
+        },
+        "10656": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.5376589408937742
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5215476381124997
+          },
+          "road_row_vs_logdepth_corr": -0.960758738780564
+        },
+        "10819": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.462431668251149
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5323615548579468
+          },
+          "road_row_vs_logdepth_corr": -0.9716154652838571
+        },
+        "10916": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.256054801733049
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4941676948651925
+          },
+          "road_row_vs_logdepth_corr": -0.9699253462672306
+        },
+        "11593": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2577453100602187
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4976907211641632
+          },
+          "road_row_vs_logdepth_corr": -0.9653414946264528
+        },
+        "11732": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.540765225484451
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3656467154164693
+          },
+          "road_row_vs_logdepth_corr": -0.9616525556942956
+        },
+        "12623": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3977499351179827
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4145560267197383
+          },
+          "road_row_vs_logdepth_corr": -0.9724075697797795
+        },
+        "13068": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.311298154072287
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4886006389364739
+          },
+          "road_row_vs_logdepth_corr": -0.9707480537058566
+        },
+        "13268": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2940839712692183
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4387756065810442
+          },
+          "road_row_vs_logdepth_corr": -0.9673395004476584
+        },
+        "13781": {
+          "semseg": {
+            "best_dy": 2,
+            "best_dx": 0,
+            "contrast": 1.1595960136459758
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3311138014186532
+          },
+          "road_row_vs_logdepth_corr": -0.9703303712799837
+        },
+        "14226": {
+          "semseg": {
+            "best_dy": 2,
+            "best_dx": 0,
+            "contrast": 1.1400709747545323
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.288448585812854
+          },
+          "road_row_vs_logdepth_corr": -0.9626280179526786
+        },
+        "14506": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3247167406710307
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3921550032754058
+          },
+          "road_row_vs_logdepth_corr": -0.9658818212248974
+        },
+        "15471": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3823557219892189
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5135584751035316
+          },
+          "road_row_vs_logdepth_corr": -0.9440778678288799
+        },
+        "15617": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.245337235441389
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.463743267151807
+          },
+          "road_row_vs_logdepth_corr": -0.9584784274952147
+        },
+        "15630": {
+          "semseg": {
+            "best_dy": 2,
+            "best_dx": 0,
+            "contrast": 1.3001698760280083
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.530271810177815
+          },
+          "road_row_vs_logdepth_corr": -0.9634778153883912
+        },
+        "15922": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2474676657481636
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4927634476973333
+          },
+          "road_row_vs_logdepth_corr": -0.9726051780553531
+        },
+        "16173": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3831498712166037
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5368830352547433
+          },
+          "road_row_vs_logdepth_corr": -0.97112994779485
+        },
+        "16537": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2766742714759551
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2405169757889265
+          },
+          "road_row_vs_logdepth_corr": -0.9645599740650409
+        },
+        "16753": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4897705880584524
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5453499002060713
+          },
+          "road_row_vs_logdepth_corr": -0.9554610948189058
+        },
+        "17083": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": -2,
+            "contrast": 1.1882932538968958
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.6841489477568108
+          },
+          "road_row_vs_logdepth_corr": -0.9731204758885452
+        },
+        "17451": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3526154944839366
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4719979321494845
+          },
+          "road_row_vs_logdepth_corr": -0.9610057153716767
+        },
+        "17979": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.195996442254115
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3913053486272389
+          },
+          "road_row_vs_logdepth_corr": -0.9677106246172532
+        },
+        "18105": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4605052738137854
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5318244566626593
+          },
+          "road_row_vs_logdepth_corr": -0.9574819536277346
+        },
+        "18343": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.6288666765042374
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.7761600127511308
+          },
+          "road_row_vs_logdepth_corr": -0.9551787431548312
+        },
+        "18596": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3572943014788101
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4349028054496256
+          },
+          "road_row_vs_logdepth_corr": -0.9651012340042343
+        },
+        "19116": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4672676850671909
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5056339278819217
+          },
+          "road_row_vs_logdepth_corr": -0.9725532848773206
+        },
+        "19723": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4814484010695557
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5048501719702347
+          },
+          "road_row_vs_logdepth_corr": -0.9655466605642474
+        }
+      }
+    },
+    "val": {
+      "files": {
+        "rgb": 2500,
+        "semseg": 2500,
+        "depth": 2500
+      },
+      "id_range": [
+        0,
+        2499
+      ],
+      "usable_samples": 2500,
+      "has_ground_truth": true,
+      "image_sizes": {
+        "1440x720": 1000
+      },
+      "class_pixel_fraction": {
+        "road": 0.2821646865354938,
+        "sidewalk": 0.06963913580246914,
+        "building": 0.2250131819058642,
+        "wall": 0.00958119598765432,
+        "fence": 0.01115009837962963,
+        "pole": 0.020710460069444443,
+        "traffic light": 0.003567644675925926,
+        "traffic sign": 0.005608141396604939,
+        "vegetation": 0.1405038917824074,
+        "terrain": 0.009119915123456791,
+        "sky": 0.083983175154321,
+        "person": 0.03220804012345679,
+        "rider": 0.00782297260802469,
+        "car": 0.05699766010802469,
+        "truck": 0.007669805169753087,
+        "bus": 0.010474119405864197,
+        "train": 0.010884782021604937,
+        "motorcycle": 0.00546828800154321,
+        "bicycle": 0.005398327546296296,
+        "ignore(255)": 0.002034478202160494
+      },
+      "depth": {
+        "invalid_fraction": 0.09468608989197531,
+        "valid_mean_m": 27.266545556119354,
+        "valid_std_m": 29.3733365040883,
+        "mean_incl_invalid_zeros_m": 24.684782972548998,
+        "std_incl_invalid_zeros_m": 29.065936430894148,
+        "valid_min_m": 4.0,
+        "valid_max_m": 300.0,
+        "fraction_at_nearest_level": 9.645061728395062e-10,
+        "fraction_at_farthest_level": 0.00014409047067901235,
+        "percentiles_m": {
+          "p1": 4.964169502258301,
+          "p5": 5.707010269165039,
+          "p25": 8.55026912689209,
+          "p50": 16.233489990234375,
+          "p75": 34.98622512817383,
+          "p95": 82.82608795166016,
+          "p99": 160.0840301513672
+        }
+      },
+      "alignment_per_sample": {
+        "4": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3346519233753837
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3458185179062323
+          },
+          "road_row_vs_logdepth_corr": -0.9743147475581521
+        },
+        "57": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.385270406960409
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5129984167833688
+          },
+          "road_row_vs_logdepth_corr": -0.9551635023061567
+        },
+        "165": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2457181244202988
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3508233820772284
+          },
+          "road_row_vs_logdepth_corr": -0.9536735668862487
+        },
+        "255": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3579355082669722
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5345993429798173
+          },
+          "road_row_vs_logdepth_corr": -0.9600577577181041
+        },
+        "257": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4642741888973096
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5288937643214704
+          },
+          "road_row_vs_logdepth_corr": -0.951924249811945
+        },
+        "302": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.284970113634827
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3500763418896238
+          },
+          "road_row_vs_logdepth_corr": -0.9660224267905232
+        },
+        "382": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.497379138252513
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.6491269898451744
+          },
+          "road_row_vs_logdepth_corr": -0.9610840603799253
+        },
+        "388": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.6211245883370649
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.7812145590514459
+          },
+          "road_row_vs_logdepth_corr": -0.9694569904817726
+        },
+        "404": {
+          "semseg": {
+            "best_dy": 3,
+            "best_dx": 0,
+            "contrast": 1.1035436166793937
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4244383715577469
+          },
+          "road_row_vs_logdepth_corr": -0.9619229398004195
+        },
+        "412": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.5448365649732891
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5841853022635533
+          },
+          "road_row_vs_logdepth_corr": -0.96715408378474
+        },
+        "570": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.5325521178097747
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5323566785951728
+          },
+          "road_row_vs_logdepth_corr": -0.9605492616095214
+        },
+        "572": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.278840594520009
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.329507246273529
+          },
+          "road_row_vs_logdepth_corr": -0.9558861563392037
+        },
+        "601": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3681138029232522
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5886382137434567
+          },
+          "road_row_vs_logdepth_corr": -0.9662964151374757
+        },
+        "782": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4580517021661716
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4080183603342846
+          },
+          "road_row_vs_logdepth_corr": -0.959334035275039
+        },
+        "837": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3555855005678141
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.449588254137805
+          },
+          "road_row_vs_logdepth_corr": -0.9683929763010942
+        },
+        "894": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4654948268636705
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.562113560857296
+          },
+          "road_row_vs_logdepth_corr": -0.9610214376183343
+        },
+        "999": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.8467116424194783
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.9967574007086761
+          },
+          "road_row_vs_logdepth_corr": -0.9799196133444318
+        },
+        "1026": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.6087212200952181
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.6925052340790878
+          },
+          "road_row_vs_logdepth_corr": -0.9853097493100813
+        },
+        "1060": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5919327432057624
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.7501946259113041
+          },
+          "road_row_vs_logdepth_corr": -0.9801375894324681
+        },
+        "1066": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4408568318009953
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.6840162588272487
+          },
+          "road_row_vs_logdepth_corr": -0.9685226337919299
+        },
+        "1154": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4739770505422713
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5462592735926874
+          },
+          "road_row_vs_logdepth_corr": -0.9674417713021282
+        },
+        "1242": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.5592548336477552
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.639294269822866
+          },
+          "road_row_vs_logdepth_corr": -0.9678890608038585
+        },
+        "1270": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2109336235721646
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.453064444205566
+          },
+          "road_row_vs_logdepth_corr": -0.9589343312378513
+        },
+        "1295": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4025264451195585
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4368736738142596
+          },
+          "road_row_vs_logdepth_corr": -0.9623043468258964
+        },
+        "1332": {
+          "semseg": {
+            "best_dy": 2,
+            "best_dx": 0,
+            "contrast": 1.1637931303373732
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.533913162031361
+          },
+          "road_row_vs_logdepth_corr": -0.9691267732915864
+        },
+        "1352": {
+          "semseg": {
+            "best_dy": 2,
+            "best_dx": 0,
+            "contrast": 1.1652511979486289
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3018097398645039
+          },
+          "road_row_vs_logdepth_corr": -0.9527915598833359
+        },
+        "1364": {
+          "semseg": {
+            "best_dy": 2,
+            "best_dx": 0,
+            "contrast": 1.436553868695512
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.556909612452274
+          },
+          "road_row_vs_logdepth_corr": -0.9649279672077878
+        },
+        "1449": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2566115520301064
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.428322876247939
+          },
+          "road_row_vs_logdepth_corr": -0.9673357060719463
+        },
+        "1466": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3156195615985844
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4427484164206938
+          },
+          "road_row_vs_logdepth_corr": -0.9736185235006865
+        },
+        "1577": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5293760647088304
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.7719437228868518
+          },
+          "road_row_vs_logdepth_corr": -0.9604586879417365
+        },
+        "1633": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2888769291519688
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3719694364258637
+          },
+          "road_row_vs_logdepth_corr": -0.9580921681679685
+        },
+        "1658": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4806264111151735
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.396613362486668
+          },
+          "road_row_vs_logdepth_corr": -0.9618628351270067
+        },
+        "1722": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4576856197874337
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5192896062516394
+          },
+          "road_row_vs_logdepth_corr": -0.9543808595345815
+        },
+        "1778": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4099705687150692
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3668874537684887
+          },
+          "road_row_vs_logdepth_corr": -0.9641396577515938
+        },
+        "1813": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.5502238206852692
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.6660654680414149
+          },
+          "road_row_vs_logdepth_corr": -0.9672003616688079
+        },
+        "1933": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4900973410687326
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.6955282023584057
+          },
+          "road_row_vs_logdepth_corr": -0.9671618331258822
+        },
+        "1952": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3516279052673226
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4902413395524
+          },
+          "road_row_vs_logdepth_corr": -0.9682151050443044
+        },
+        "1953": {
+          "semseg": {
+            "best_dy": 2,
+            "best_dx": 0,
+            "contrast": 1.2998214084156101
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5412278304245886
+          },
+          "road_row_vs_logdepth_corr": -0.9645994621601736
+        },
+        "1990": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 1,
+            "contrast": 1.1730792792441398
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2948874363963665
+          },
+          "road_row_vs_logdepth_corr": -0.9780717012739383
+        },
+        "2021": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4852957667108755
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5196902223993602
+          },
+          "road_row_vs_logdepth_corr": -0.9673709360362346
+        },
+        "2067": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4548084185196237
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5157442765917275
+          },
+          "road_row_vs_logdepth_corr": -0.9551678149220805
+        },
+        "2094": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4707055519885188
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5885565275032567
+          },
+          "road_row_vs_logdepth_corr": -0.9474126743737301
+        },
+        "2135": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2258325874527944
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2885855282946648
+          },
+          "road_row_vs_logdepth_corr": -0.9679192801581734
+        },
+        "2181": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4072468501110724
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4539361985402042
+          },
+          "road_row_vs_logdepth_corr": -0.9563404050757698
+        },
+        "2247": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.252680893368552
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3920480513979818
+          },
+          "road_row_vs_logdepth_corr": -0.9553430487770637
+        },
+        "2263": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.282539925043668
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3706157142637094
+          },
+          "road_row_vs_logdepth_corr": -0.9590281244835726
+        },
+        "2292": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4596405467479128
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.6659713354371566
+          },
+          "road_row_vs_logdepth_corr": -0.971684976276374
+        },
+        "2324": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.7659564630658773
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.8346524936092872
+          },
+          "road_row_vs_logdepth_corr": -0.9741865343278779
+        },
+        "2389": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.6715401767278835
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5127243901382386
+          },
+          "road_row_vs_logdepth_corr": -0.9619400707177475
+        },
+        "2465": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4226373865470507
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4919856614663423
+          },
+          "road_row_vs_logdepth_corr": -0.9549724771096294
+        }
+      }
+    },
+    "test": {
+      "files": {
+        "rgb": 2500,
+        "semseg": 2500,
+        "depth": 2500
+      },
+      "id_range": [
+        0,
+        2499
+      ],
+      "usable_samples": 2500,
+      "has_ground_truth": true,
+      "image_sizes": {
+        "1440x720": 1000
+      },
+      "class_pixel_fraction": {
+        "road": 0.28415182581018517,
+        "sidewalk": 0.06899041473765433,
+        "building": 0.23064503375771606,
+        "wall": 0.011548339120370371,
+        "fence": 0.010355997299382715,
+        "pole": 0.021034898726851853,
+        "traffic light": 0.003551825810185185,
+        "traffic sign": 0.005070099344135802,
+        "vegetation": 0.13478198977623457,
+        "terrain": 0.008033125964506173,
+        "sky": 0.08271391300154321,
+        "person": 0.03196805362654321,
+        "rider": 0.007971584683641975,
+        "car": 0.054917130594135805,
+        "truck": 0.008025920138888889,
+        "bus": 0.011491682098765433,
+        "train": 0.011124449266975308,
+        "motorcycle": 0.006336634837962963,
+        "bicycle": 0.005051521990740741,
+        "ignore(255)": 0.002235559413580247
+      },
+      "depth": {
+        "invalid_fraction": 0.09121214988425926,
+        "valid_mean_m": 27.057187585166883,
+        "valid_std_m": 28.914725846298253,
+        "mean_incl_invalid_zeros_m": 24.589243335702122,
+        "std_incl_invalid_zeros_m": 28.6441494443948,
+        "valid_min_m": 4.0,
+        "valid_max_m": 300.0,
+        "fraction_at_nearest_level": 4.822530864197531e-09,
+        "fraction_at_farthest_level": 0.00013115065586419752,
+        "percentiles_m": {
+          "p1": 4.988216876983643,
+          "p5": 5.707010269165039,
+          "p25": 8.55026912689209,
+          "p50": 16.493505477905273,
+          "p75": 33.83658981323242,
+          "p95": 82.82608795166016,
+          "p99": 138.5454559326172
+        }
+      },
+      "alignment_per_sample": {
+        "4": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.7774497880527487
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.697817349636676
+          },
+          "road_row_vs_logdepth_corr": -0.9635633787553618
+        },
+        "57": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4665220559726502
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5708213708406489
+          },
+          "road_row_vs_logdepth_corr": -0.9739012987763461
+        },
+        "165": {
+          "semseg": {
+            "best_dy": 6,
+            "best_dx": 0,
+            "contrast": 1.0868767113730495
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2870397105055635
+          },
+          "road_row_vs_logdepth_corr": -0.960859873321849
+        },
+        "255": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4271120094854668
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.6062349866672347
+          },
+          "road_row_vs_logdepth_corr": -0.979284953359602
+        },
+        "257": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2823842929309397
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3801794252213424
+          },
+          "road_row_vs_logdepth_corr": -0.9691960801276884
+        },
+        "302": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.487735751799095
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5980651532429757
+          },
+          "road_row_vs_logdepth_corr": -0.9681134036414345
+        },
+        "382": {
+          "semseg": {
+            "best_dy": 6,
+            "best_dx": 0,
+            "contrast": 1.4209059628816936
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 2.0315913721124668
+          },
+          "road_row_vs_logdepth_corr": -0.9864883035038309
+        },
+        "388": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4070054795602887
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.467708063895261
+          },
+          "road_row_vs_logdepth_corr": -0.9523391293644091
+        },
+        "404": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3512129699534203
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4450230247079074
+          },
+          "road_row_vs_logdepth_corr": -0.9676381496916662
+        },
+        "412": {
+          "semseg": {
+            "best_dy": 3,
+            "best_dx": 0,
+            "contrast": 1.0008276843503034
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3254881632729962
+          },
+          "road_row_vs_logdepth_corr": -0.9566693934153484
+        },
+        "570": {
+          "semseg": {
+            "best_dy": 3,
+            "best_dx": 0,
+            "contrast": 1.1188203157539376
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.20516352291717
+          },
+          "road_row_vs_logdepth_corr": -0.9541732939437192
+        },
+        "572": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.5886904196613834
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.565190075504459
+          },
+          "road_row_vs_logdepth_corr": -0.9656623487270942
+        },
+        "601": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4384867537910522
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.7634480683401204
+          },
+          "road_row_vs_logdepth_corr": -0.966868171098603
+        },
+        "782": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.5087419275045602
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.8038664667233362
+          },
+          "road_row_vs_logdepth_corr": -0.9618103244431582
+        },
+        "837": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3983619454400151
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5953257937097192
+          },
+          "road_row_vs_logdepth_corr": -0.9642924718550605
+        },
+        "894": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.360747362143669
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3893737351809603
+          },
+          "road_row_vs_logdepth_corr": -0.9790837114858199
+        },
+        "999": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.1820548610579895
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3960128118313277
+          },
+          "road_row_vs_logdepth_corr": -0.9632016435541646
+        },
+        "1026": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.1884223117067543
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2697996627371568
+          },
+          "road_row_vs_logdepth_corr": -0.9809799894056679
+        },
+        "1060": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.5522052881954533
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5644345317949873
+          },
+          "road_row_vs_logdepth_corr": -0.967986486952829
+        },
+        "1066": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3115201026321508
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4723371353632217
+          },
+          "road_row_vs_logdepth_corr": -0.9526775111538449
+        },
+        "1154": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4510792040577425
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5611284376760506
+          },
+          "road_row_vs_logdepth_corr": -0.9631782248923654
+        },
+        "1242": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.1564840753917103
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2193429890222067
+          },
+          "road_row_vs_logdepth_corr": -0.9581253092539133
+        },
+        "1270": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3696463899441673
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.8016667793622276
+          },
+          "road_row_vs_logdepth_corr": -0.9684085082425088
+        },
+        "1295": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.164652825090363
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3317753742659115
+          },
+          "road_row_vs_logdepth_corr": -0.9727422834303372
+        },
+        "1332": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.480188949693113
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5659986018681586
+          },
+          "road_row_vs_logdepth_corr": -0.9808072280470854
+        },
+        "1352": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.2534953476779538
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4242315872381908
+          },
+          "road_row_vs_logdepth_corr": -0.9733382780796233
+        },
+        "1364": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3930419745764124
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2744457269805087
+          },
+          "road_row_vs_logdepth_corr": -0.9503740865202672
+        },
+        "1449": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4755711526363593
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5242704969412717
+          },
+          "road_row_vs_logdepth_corr": -0.9672548528858932
+        },
+        "1466": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.244561912184191
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3897126512611508
+          },
+          "road_row_vs_logdepth_corr": -0.9674454367662857
+        },
+        "1577": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.4919158154467127
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4714450941913892
+          },
+          "road_row_vs_logdepth_corr": -0.9662298745792682
+        },
+        "1633": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.5886259115660764
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.692650723984429
+          },
+          "road_row_vs_logdepth_corr": -0.9640665879384707
+        },
+        "1658": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": -2,
+            "contrast": 1.3102017765307057
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.605965158340283
+          },
+          "road_row_vs_logdepth_corr": -0.9775317004400653
+        },
+        "1722": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.7262416584781266
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.7810526171909185
+          },
+          "road_row_vs_logdepth_corr": -0.9668730650996877
+        },
+        "1778": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.232104628384865
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3178672376790042
+          },
+          "road_row_vs_logdepth_corr": -0.9681416321138399
+        },
+        "1813": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3176157258288517
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5026101909080984
+          },
+          "road_row_vs_logdepth_corr": -0.9629587803529379
+        },
+        "1933": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3530918016050848
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.52618412700128
+          },
+          "road_row_vs_logdepth_corr": -0.9704866285402757
+        },
+        "1952": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3999623424941463
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3726010073595911
+          },
+          "road_row_vs_logdepth_corr": -0.9635085250375822
+        },
+        "1953": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2328188579531054
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.268765074810283
+          },
+          "road_row_vs_logdepth_corr": -0.9715851952519454
+        },
+        "1990": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3781407902800658
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5946267345979726
+          },
+          "road_row_vs_logdepth_corr": -0.9670106431166019
+        },
+        "2021": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3484222470798004
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3474413102146225
+          },
+          "road_row_vs_logdepth_corr": -0.9726991273416105
+        },
+        "2067": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.349968315435756
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.488624958596567
+          },
+          "road_row_vs_logdepth_corr": -0.9674419567585749
+        },
+        "2094": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.2388954266846361
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4174665105644382
+          },
+          "road_row_vs_logdepth_corr": -0.9655762451546624
+        },
+        "2135": {
+          "semseg": {
+            "best_dy": 4,
+            "best_dx": 0,
+            "contrast": 1.1327495584625515
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.4561213190867643
+          },
+          "road_row_vs_logdepth_corr": -0.969503973185553
+        },
+        "2181": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.5674723904637338
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5046587794717081
+          },
+          "road_row_vs_logdepth_corr": -0.9690473324179316
+        },
+        "2247": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.489935408740661
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.79274123002886
+          },
+          "road_row_vs_logdepth_corr": -0.9651224569901986
+        },
+        "2263": {
+          "semseg": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.259946207132986
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3603012519787732
+          },
+          "road_row_vs_logdepth_corr": -0.967344927737235
+        },
+        "2292": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.6722904779661538
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5648294603727497
+          },
+          "road_row_vs_logdepth_corr": -0.9545190692072271
+        },
+        "2324": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.6660674408262113
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5600369950508801
+          },
+          "road_row_vs_logdepth_corr": -0.99564524871515
+        },
+        "2389": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.3943245184691948
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.3496517561408012
+          },
+          "road_row_vs_logdepth_corr": -0.9592419477128094
+        },
+        "2465": {
+          "semseg": {
+            "best_dy": 1,
+            "best_dx": 0,
+            "contrast": 1.675599165077463
+          },
+          "depth": {
+            "best_dy": 0,
+            "best_dx": 0,
+            "contrast": 1.5219531791585805
+          },
+          "road_row_vs_logdepth_corr": -0.9597563267308769
+        }
+      }
+    }
+  },
+  "log": [
+    [
+      "INFO",
+      "dataset_root=/scratch.hpc/marco.zocco2/industry/synscapes/processed"
+    ],
+    [
+      "INFO",
+      "classes (19): ['road', 'sidewalk', 'building', 'wall', 'fence', 'pole', 'traffic light', 'traffic sign', 'vegetation', 'terrain', 'sky', 'person', 'rider', 'car', 'truck', 'bus', 'train', 'motorcycle', 'bicycle'], ignore label 255; depth range 4-300 m"
+    ],
+    [
+      "PASS",
+      "train: 1000 samples readable, modes/sizes/labels consistent, no duplicate RGB files"
+    ],
+    [
+      "INFO",
+      "train: image sizes (W,H): {(1440, 720): 1000}"
+    ],
+    [
+      "INFO",
+      "train: depth invalid (0) 9.2% of pixels; valid mean 26.89 m, std 28.78 m, range [4.00, 300.00] m; incl. invalid zeros: mean 24.41 m, std 28.50 m (hardcoded in the dataset: 27.0727 / 29.1264)"
+    ],
+    [
+      "INFO",
+      "train: invalid depth pixels by class: sky 89%, vegetation 3%, fence 3%, wall 2%"
+    ],
+    [
+      "PASS",
+      "train: 100.0% of sky pixels have invalid depth (sky should have no depth)"
+    ],
+    [
+      "PASS",
+      "train: semseg boundaries vs RGB edges: peak within +-1 px of zero shift in 92% of 50 samples, mean edge contrast (zero shift / far shift) 1.37 (aligned GT gives >1 and a zero-shift peak)"
+    ],
+    [
+      "PASS",
+      "train: depth boundaries vs RGB edges: peak within +-1 px of zero shift in 100% of 50 samples, mean edge contrast (zero shift / far shift) 1.50 (aligned GT gives >1 and a zero-shift peak)"
+    ],
+    [
+      "PASS",
+      "train: road pixels, correlation(row, log depth) = -0.97 over 50 samples (strongly negative expected: lower in the image means closer)"
+    ],
+    [
+      "INFO",
+      "train: 8 overlays written to /scratch.hpc/marco.zocco2/industry/dataset_check_20261202/overlays/train (tiles: RGB+semseg edges | semseg blend | depth | RGB+depth edges)"
+    ],
+    [
+      "PASS",
+      "val: 1000 samples readable, modes/sizes/labels consistent, no duplicate RGB files"
+    ],
+    [
+      "INFO",
+      "val: image sizes (W,H): {(1440, 720): 1000}"
+    ],
+    [
+      "INFO",
+      "val: depth invalid (0) 9.5% of pixels; valid mean 27.27 m, std 29.37 m, range [4.00, 300.00] m; incl. invalid zeros: mean 24.68 m, std 29.07 m (hardcoded in the dataset: 27.0727 / 29.1264)"
+    ],
+    [
+      "INFO",
+      "val: invalid depth pixels by class: sky 89%, vegetation 3%, fence 2%, wall 2%"
+    ],
+    [
+      "PASS",
+      "val: 100.0% of sky pixels have invalid depth (sky should have no depth)"
+    ],
+    [
+      "PASS",
+      "val: semseg boundaries vs RGB edges: peak within +-1 px of zero shift in 90% of 50 samples, mean edge contrast (zero shift / far shift) 1.41 (aligned GT gives >1 and a zero-shift peak)"
+    ],
+    [
+      "PASS",
+      "val: depth boundaries vs RGB edges: peak within +-1 px of zero shift in 100% of 50 samples, mean edge contrast (zero shift / far shift) 1.52 (aligned GT gives >1 and a zero-shift peak)"
+    ],
+    [
+      "PASS",
+      "val: road pixels, correlation(row, log depth) = -0.96 over 50 samples (strongly negative expected: lower in the image means closer)"
+    ],
+    [
+      "INFO",
+      "val: 8 overlays written to /scratch.hpc/marco.zocco2/industry/dataset_check_20261202/overlays/val (tiles: RGB+semseg edges | semseg blend | depth | RGB+depth edges)"
+    ],
+    [
+      "PASS",
+      "test: 1000 samples readable, modes/sizes/labels consistent, no duplicate RGB files"
+    ],
+    [
+      "INFO",
+      "test: image sizes (W,H): {(1440, 720): 1000}"
+    ],
+    [
+      "INFO",
+      "test: depth invalid (0) 9.1% of pixels; valid mean 27.06 m, std 28.91 m, range [4.00, 300.00] m; incl. invalid zeros: mean 24.59 m, std 28.64 m (hardcoded in the dataset: 27.0727 / 29.1264)"
+    ],
+    [
+      "INFO",
+      "test: invalid depth pixels by class: sky 91%, vegetation 2%, person 2%, fence 2%"
+    ],
+    [
+      "PASS",
+      "test: 100.0% of sky pixels have invalid depth (sky should have no depth)"
+    ],
+    [
+      "FAIL",
+      "test: semseg boundaries vs RGB edges: peak within +-1 px of zero shift in 88% of 50 samples, mean edge contrast (zero shift / far shift) 1.38 (aligned GT gives >1 and a zero-shift peak)"
+    ],
+    [
+      "PASS",
+      "test: depth boundaries vs RGB edges: peak within +-1 px of zero shift in 100% of 50 samples, mean edge contrast (zero shift / far shift) 1.50 (aligned GT gives >1 and a zero-shift peak)"
+    ],
+    [
+      "PASS",
+      "test: road pixels, correlation(row, log depth) = -0.97 over 50 samples (strongly negative expected: lower in the image means closer)"
+    ],
+    [
+      "INFO",
+      "test: 8 overlays written to /scratch.hpc/marco.zocco2/industry/dataset_check_20261202/overlays/test (tiles: RGB+semseg edges | semseg blend | depth | RGB+depth edges)"
+    ],
+    [
+      "INFO",
+      "loader[train, train transforms]: batch rgb(16, 3, 256, 256) semseg(16, 1, 256, 256) depth(16, 1, 256, 256), valid depth pixels 87.4%, ignored semseg pixels 0.9%"
+    ],
+    [
+      "INFO",
+      "loader[train, train transforms]: batch rgb(16, 3, 256, 256) semseg(16, 1, 256, 256) depth(16, 1, 256, 256), valid depth pixels 77.0%, ignored semseg pixels 0.4%"
+    ],
+    [
+      "INFO",
+      "loader[train, train transforms]: batch rgb(16, 3, 256, 256) semseg(16, 1, 256, 256) depth(16, 1, 256, 256), valid depth pixels 94.9%, ignored semseg pixels 0.9%"
+    ],
+    [
+      "PASS",
+      "loader[train, train transforms]: 3 batches OK"
+    ],
+    [
+      "INFO",
+      "loader[train, val transforms]: batch rgb(8, 3, 704, 1440) semseg(8, 1, 704, 1440) depth(8, 1, 704, 1440), valid depth pixels 88.8%, ignored semseg pixels 0.2%"
+    ],
+    [
+      "INFO",
+      "loader[train, val transforms]: batch rgb(8, 3, 704, 1440) semseg(8, 1, 704, 1440) depth(8, 1, 704, 1440), valid depth pixels 91.2%, ignored semseg pixels 0.3%"
+    ],
+    [
+      "INFO",
+      "loader[train, val transforms]: batch rgb(8, 3, 704, 1440) semseg(8, 1, 704, 1440) depth(8, 1, 704, 1440), valid depth pixels 86.4%, ignored semseg pixels 0.2%"
+    ],
+    [
+      "PASS",
+      "loader[train, val transforms]: 3 batches OK"
+    ],
+    [
+      "INFO",
+      "loader[val, val transforms]: batch rgb(8, 3, 704, 1440) semseg(8, 1, 704, 1440) depth(8, 1, 704, 1440), valid depth pixels 93.1%, ignored semseg pixels 0.1%"
+    ],
+    [
+      "INFO",
+      "loader[val, val transforms]: batch rgb(8, 3, 704, 1440) semseg(8, 1, 704, 1440) depth(8, 1, 704, 1440), valid depth pixels 89.4%, ignored semseg pixels 0.1%"
+    ],
+    [
+      "INFO",
+      "loader[val, val transforms]: batch rgb(8, 3, 704, 1440) semseg(8, 1, 704, 1440) depth(8, 1, 704, 1440), valid depth pixels 92.7%, ignored semseg pixels 0.3%"
+    ],
+    [
+      "PASS",
+      "loader[val, val transforms]: 3 batches OK"
+    ],
+    [
+      "INFO",
+      "loader[train, train transforms, stress augmentation]: batch rgb(16, 3, 256, 256) semseg(16, 1, 256, 256) depth(16, 1, 256, 256), valid depth pixels 97.5%, ignored semseg pixels 0.7%"
+    ],
+    [
+      "INFO",
+      "loader[train, train transforms, stress augmentation]: batch rgb(16, 3, 256, 256) semseg(16, 1, 256, 256) depth(16, 1, 256, 256), valid depth pixels 98.1%, ignored semseg pixels 0.1%"
+    ],
+    [
+      "INFO",
+      "loader[train, train transforms, stress augmentation]: batch rgb(16, 3, 256, 256) semseg(16, 1, 256, 256) depth(16, 1, 256, 256), valid depth pixels 91.2%, ignored semseg pixels 0.4%"
+    ],
+    [
+      "PASS",
+      "loader[train, train transforms, stress augmentation]: 3 batches OK"
+    ]
+  ]
+}

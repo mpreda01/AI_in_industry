@@ -1,0 +1,77 @@
+date: 2026-12-02T13:14:48+01:00  host: ws2gpu1-ng  job: 77749  cpus: 4
+repo commit: 77a09fa3c5de45f69c48fb1479a33a0d7448de7d
+python: Python 3.13.5  venv: /scratch.hpc/marco.zocco2/industry/venv
+input: /scratch.hpc/marco.zocco2/industry/synscapes/raw/Synscapes  output: /scratch.hpc/marco.zocco2/industry/synscapes/processed
+rgb_source=rgb split_seed=42 jpg_quality=95 workers=4
+rgb: 25000
+class: 25000
+depth: 25000
+OK
+Found 25000 images. Output -> /scratch.hpc/marco.zocco2/industry/synscapes/processed
+rgb_source=rgb | split_seed=42 | workers=4
+Processing 25000 tasks (all splits).
+  [500/25000] done=500 skipped=0 errors=0 (10.1 img/s)
+  [1000/25000] done=1000 skipped=0 errors=0 (10.2 img/s)
+  [1500/25000] done=1500 skipped=0 errors=0 (10.2 img/s)
+  [2000/25000] done=2000 skipped=0 errors=0 (10.2 img/s)
+  [2500/25000] done=2500 skipped=0 errors=0 (10.2 img/s)
+  [3000/25000] done=3000 skipped=0 errors=0 (10.4 img/s)
+  [3500/25000] done=3500 skipped=0 errors=0 (10.4 img/s)
+  [4000/25000] done=4000 skipped=0 errors=0 (10.4 img/s)
+  [4500/25000] done=4500 skipped=0 errors=0 (10.3 img/s)
+  [5000/25000] done=5000 skipped=0 errors=0 (10.3 img/s)
+  [5500/25000] done=5500 skipped=0 errors=0 (10.3 img/s)
+  [6000/25000] done=6000 skipped=0 errors=0 (10.3 img/s)
+  [6500/25000] done=6500 skipped=0 errors=0 (10.3 img/s)
+  [7000/25000] done=7000 skipped=0 errors=0 (10.3 img/s)
+  [7500/25000] done=7500 skipped=0 errors=0 (10.3 img/s)
+  [8000/25000] done=8000 skipped=0 errors=0 (10.4 img/s)
+  [8500/25000] done=8500 skipped=0 errors=0 (10.3 img/s)
+  [9000/25000] done=9000 skipped=0 errors=0 (10.3 img/s)
+  [9500/25000] done=9500 skipped=0 errors=0 (10.3 img/s)
+  [10000/25000] done=10000 skipped=0 errors=0 (10.3 img/s)
+  [10500/25000] done=10500 skipped=0 errors=0 (10.3 img/s)
+  [11000/25000] done=11000 skipped=0 errors=0 (10.3 img/s)
+  [11500/25000] done=11500 skipped=0 errors=0 (10.3 img/s)
+  [12000/25000] done=12000 skipped=0 errors=0 (10.3 img/s)
+  [12500/25000] done=12500 skipped=0 errors=0 (10.3 img/s)
+  [13000/25000] done=13000 skipped=0 errors=0 (10.3 img/s)
+  [13500/25000] done=13500 skipped=0 errors=0 (10.4 img/s)
+  [14000/25000] done=14000 skipped=0 errors=0 (10.4 img/s)
+  [14500/25000] done=14500 skipped=0 errors=0 (10.4 img/s)
+  [15000/25000] done=15000 skipped=0 errors=0 (10.4 img/s)
+  [15500/25000] done=15500 skipped=0 errors=0 (10.4 img/s)
+  [16000/25000] done=16000 skipped=0 errors=0 (10.4 img/s)
+  [16500/25000] done=16500 skipped=0 errors=0 (10.4 img/s)
+  [17000/25000] done=17000 skipped=0 errors=0 (10.4 img/s)
+  [17500/25000] done=17500 skipped=0 errors=0 (10.4 img/s)
+  [18000/25000] done=18000 skipped=0 errors=0 (10.4 img/s)
+  [18500/25000] done=18500 skipped=0 errors=0 (10.4 img/s)
+  [19000/25000] done=19000 skipped=0 errors=0 (10.4 img/s)
+  [19500/25000] done=19500 skipped=0 errors=0 (10.4 img/s)
+  [20000/25000] done=20000 skipped=0 errors=0 (10.4 img/s)
+  [20500/25000] done=20500 skipped=0 errors=0 (10.4 img/s)
+  [21000/25000] done=21000 skipped=0 errors=0 (10.4 img/s)
+  [21500/25000] done=21500 skipped=0 errors=0 (10.4 img/s)
+  [22000/25000] done=22000 skipped=0 errors=0 (10.4 img/s)
+  [22500/25000] done=22500 skipped=0 errors=0 (10.4 img/s)
+  [23000/25000] done=23000 skipped=0 errors=0 (10.4 img/s)
+  [23500/25000] done=23500 skipped=0 errors=0 (10.4 img/s)
+  [24000/25000] done=24000 skipped=0 errors=0 (10.4 img/s)
+  [24500/25000] done=24500 skipped=0 errors=0 (10.4 img/s)
+  [25000/25000] done=25000 skipped=0 errors=0 (10.4 img/s)
+
+Completed in 2408.6s
+  OK: 25000  |  Skipped (already existed): 0  |  Errors: 0
+train/rgb: 20000
+train/semseg: 20000
+train/depth: 20000
+val/rgb: 2500
+val/semseg: 2500
+val/depth: 2500
+test/rgb: 2500
+test/semseg: 2500
+test/depth: 2500
+OK
+9.8G	/scratch.hpc/marco.zocco2/industry/synscapes/processed
+done: 2026-12-02T13:56:01+01:00
