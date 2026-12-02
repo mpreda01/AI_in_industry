@@ -72,10 +72,10 @@ def fake(tmp_path):
         subprocess.run(git + ['commit', '-q', '-am', f'test edit {name}'], check=True)
     f.edit = edit
 
-    def run(name, extra_env=None):
+    def run(name, extra_env=None, args=()):
         env = bash_env(home)
         env.update(extra_env or {})
-        return subprocess.run(['bash', str(f.cluster / name)], env=env, capture_output=True, text=True,
+        return subprocess.run(['bash', str(f.cluster / name), *args], env=env, capture_output=True, text=True,
                               cwd=str(tmp_path), timeout=600)
     f.run = run
     yield f
@@ -352,3 +352,53 @@ def test_preprocess_job_refuses_existing_output(fake):
     (fake.processed / 'old.txt').write_text('x')
     result = fake.run('preprocess_synscapes.sbatch', {'SLURM_CPUS_PER_TASK': '4'})
     assert result.returncode == 1 and 'not empty' in result.stderr
+
+
+# --- train.sbatch -------------------------------------------------------------------------------------------------
+
+def test_train_job_command(fake):
+    calls = stub_venv(fake)
+    config = str(fake.repo / 'part_1' / 'configs' / 'joint.yaml')
+    result = fake.run('train.sbatch', {'SLURM_CPUS_PER_TASK': '4', 'SLURM_JOB_ID': '7'},
+                      [config, '42', 'optimization.num_epochs=1', 'experiment.name=smoke_joint'])
+    assert result.returncode == 0, result.stdout + result.stderr
+    recorded = [json.loads(line) for line in calls.read_text().splitlines() if line.strip() != '["--version"]']
+    assert recorded == [['-u', '-m', 'source.scripts.train', '--config', config, 'experiment.seed=42',
+                         'optimization.num_epochs=1', 'experiment.name=smoke_joint']]
+    assert 'repo commit:' in result.stdout and 'seed: 42' in result.stdout
+    for folder in ('runs', 'tool_dirs/wandb_cache', 'tool_dirs/wandb_config', 'tool_dirs/wandb_data',
+                   'tool_dirs/matplotlib'):
+        assert (fake.work / folder).is_dir(), folder
+
+
+@pytest.mark.parametrize('args, message', [
+    ([], 'Usage'),
+    (['{part1}/configs/joint.yaml'], 'Usage'),
+    (['{part1}/config.yaml', '42'], 'must be a file in'),
+    (['{tmp}/joint.yaml', '42'], 'must be a file in'),
+    (['part_1/configs/joint.yaml', '42'], 'must be a file in'),
+    (['{part1}/configs/missing.yaml', '42'], 'not found'),
+    (['{part1}/configs/joint.yaml', 'x1'], 'non-negative integer'),
+    (['{part1}/configs/joint.yaml', '-1'], 'non-negative integer'),
+    (['{part1}/configs/joint.yaml', '42', 'paths.output_dir=/tmp/x'], 'paths come from the config'),
+    (['{part1}/configs/joint.yaml', '42', 'output_dir=/tmp/x'], 'paths come from the config'),
+    (['{part1}/configs/joint.yaml', '42', 'dataset_root=/tmp/x'], 'paths come from the config'),
+    (['{part1}/configs/joint.yaml', '42', 'experiment.seed=1'], 'paths come from the config'),
+    (['{part1}/configs/joint.yaml', '42', 'seed=1'], 'paths come from the config'),
+])
+def test_train_job_refusals(fake, tmp_path, args, message):
+    calls = stub_venv(fake)
+    (tmp_path / 'joint.yaml').write_text('x')
+    args = [a.format(part1=fake.repo / 'part_1', tmp=tmp_path) for a in args]
+    result = fake.run('train.sbatch', {'SLURM_CPUS_PER_TASK': '4'}, args)
+    assert result.returncode in (1, 2) and message in result.stderr, result.stdout + result.stderr
+    assert not calls.exists() or 'source.scripts.train' not in calls.read_text()
+
+
+def test_train_job_refuses_uncommitted_changes(fake):
+    calls = stub_venv(fake)
+    (fake.repo / 'part_1' / 'configs' / 'joint.yaml').write_text('# changed\n')
+    result = fake.run('train.sbatch', {'SLURM_CPUS_PER_TASK': '4'},
+                      [str(fake.repo / 'part_1' / 'configs' / 'joint.yaml'), '42'])
+    assert result.returncode == 1 and 'uncommitted changes' in result.stderr
+    assert not calls.exists() or 'source.scripts.train' not in calls.read_text()

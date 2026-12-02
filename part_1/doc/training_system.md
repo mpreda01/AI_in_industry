@@ -27,7 +27,7 @@ source/scripts/train.py ──────────────────�
 | `source/losses/` | `CrossEntropyLoss`, `MaskedDepthRegressionLoss` (L1/L2), `SILogLoss` (still a stub). |
 | `source/utils/` | `config.py` (YAML loader), `metrics.py` (mIoU, depth metrics), `helpers.py` (model / dataset / optimizer registries), transforms, visualization. |
 | `source/scripts/train.py` | The single entry point for every experiment. |
-| `cluster/`, `doc/dataset.md` | Giano scripts (environment, virtualenv, Synscapes download / extraction / preprocessing) and the procedure that uses them. |
+| `cluster/`, `doc/dataset.md` | Giano scripts (environment, virtualenv, Synscapes download / extraction / preprocessing, training job `train.sbatch`) and the dataset procedure. |
 | `source/datasets/dataset_files.py`, `source/scripts/check_dataset_files.py` | File-level check of the raw Synscapes subset and of the processed dataset (names, counts, empty files). |
 | `configs/` | One complete config per experiment: **all** training parameters of a run live in its file. |
 | `config.yaml` | Reference config: documents every key in comments; its values are those of `configs/adaptive_depth.yaml`. |
@@ -86,8 +86,20 @@ python -m source.scripts.train --config /abs/path/to/AI_in_industry/part_1/confi
     trainer.limit_train_batches=2 trainer.limit_val_batches=2 optimization.num_epochs=1
 ```
 
-Cluster (SLURM): `train.sh` is the job script of the first-round runs. It sets that setup's paths and virtualenv and
-passes a relative `--config`, which the loader now rejects, so it does not run as is.
+Cluster (SLURM): submit [cluster/train.sbatch](../cluster/train.sbatch) from the Giano login node with the absolute path
+of a config in `configs/` and a seed; further `section.key=value` arguments are passed to the training as overrides.
+It sources `cluster/env.sh` (virtualenv, cache and tool folders), refuses configs outside `configs/`, overrides of
+`paths.*` or of the seed, and a repo with uncommitted changes, and logs commit, node, GPU and command to
+`/scratch.hpc/marco.zocco2/industry/logs/ai_in_industry_train_<jobid>.log`. Resources: rtx2080, 1 GPU, 4 CPUs
+(= `data.workers`), 31G, 12 h.
+
+```bash
+sbatch /scratch.hpc/marco.zocco2/AI_in_industry/part_1/cluster/train.sbatch \
+    /scratch.hpc/marco.zocco2/AI_in_industry/part_1/configs/joint.yaml 42
+```
+
+`train.sh` is the job script of the first-round runs, kept as a record: it uses that setup's paths and virtualenv and a
+relative `--config`, which the loader rejects, so it does not run as is.
 
 **Long or expensive runs must be agreed on first** (project rule): propose the command, duration and resources.
 
@@ -213,7 +225,7 @@ config loading and rejection of invalid configs (including relative paths), the 
 their experiment, identical except for the experiment-defining keys), output shapes of the joint model (19 + 1 channels),
 the depth loss against a numpy reference, the preprocessing script (runs from any directory, explicit `--labels-py`), the
 dataset file checks, the cluster scripts (path guard, download with resume and size checks against a local server, selective
-extraction with fresh file times, preprocessing job command and refusals; run with `PATH=/usr/bin:/bin`), and
+extraction with fresh file times, preprocessing and training job commands and refusals; run with `PATH=/usr/bin:/bin`), and
 end-to-end runs on a synthetic dataset in the Miniscapes layout: joint / branched / semseg-only / depth-only runs,
 run-directory contents, a loss-decreases smoke test on 8 images, the auxiliary-loss hook, and offline W&B logging including
 images and histograms. The tests use `configs/joint.yaml` as their base and override what they change.
