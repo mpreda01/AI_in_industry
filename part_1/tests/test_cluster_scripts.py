@@ -163,7 +163,7 @@ def server(tmp_path):
 # --- env.sh -------------------------------------------------------------------------------------------------------
 
 def test_env_paths_avoid_home_and_the_other_project(tmp_path):
-    names = ('AII_REPO AII_PART1 AII_WORK AII_VENV AII_LOGS AII_RUNS AII_SYNSCAPES AII_CHUNKS AII_RAW AII_PROCESSED '
+    names = ('AII_REPO AII_PART1 AII_WORK AII_VENV AII_LOGS AII_RUNS AII_DIAGNOSTICS AII_SYNSCAPES AII_CHUNKS AII_RAW AII_PROCESSED '
              'AII_CACHE XDG_CACHE_HOME HF_HOME TORCH_HOME PIP_CACHE_DIR WANDB_CACHE_DIR WANDB_CONFIG_DIR '
              'WANDB_DATA_DIR MPLCONFIGDIR IMAGEIO_USERDIR AII_VENV_HF HF_TOKEN_PATH').split()
     out = source_env(os.path.join(CLUSTER_DIR, 'env.sh'), tmp_path, ' && '.join(f'echo "${n}"' for n in names))
@@ -403,6 +403,73 @@ def test_train_job_refuses_uncommitted_changes(fake):
                       [str(fake.repo / 'part_1' / 'configs' / 'joint.yaml'), '42'])
     assert result.returncode == 1 and 'uncommitted changes' in result.stderr
     assert not calls.exists() or 'source.scripts.train' not in calls.read_text()
+
+
+# --- diagnose_resolution.sbatch -----------------------------------------------------------------------------------
+
+def put_run(fake, name='adaptive_depth_seed42_20261203-231834', checkpoint='best-epoch10.ckpt'):
+    run_dir = fake.work / 'runs' / name
+    (run_dir / 'checkpoints').mkdir(parents=True)
+    (run_dir / 'checkpoints' / checkpoint).write_bytes(b'x')
+    (run_dir / 'checkpoints' / 'last.ckpt').write_bytes(b'x')
+    return run_dir
+
+
+def test_diagnose_job_command(fake):
+    calls = stub_venv(fake)
+    run_dir = put_run(fake)
+    checkpoint = str(run_dir / 'checkpoints' / 'best-epoch10.ckpt')
+    result = fake.run('diagnose_resolution.sbatch', {'SLURM_CPUS_PER_TASK': '4', 'SLURM_JOB_ID': '9'},
+                      [str(run_dir) + '/', checkpoint, '--modes', 'full', 'tiled'])
+    assert result.returncode == 0, result.stdout + result.stderr
+    recorded = [json.loads(line) for line in calls.read_text().splitlines() if line.strip() != '["--version"]']
+    assert len(recorded) == 1
+    args = recorded[0]
+    out = args[args.index('--out') + 1]
+    assert args[:6] == ['-u', '-m', 'source.scripts.diagnose_resolution', '--run-dir', str(run_dir), '--checkpoint']
+    assert args[6] == checkpoint and args[-3:] == ['--modes', 'full', 'tiled']
+    assert re.fullmatch(re.escape(str(fake.work / 'diagnostics' / run_dir.name)) + r'_best-epoch10_\d{8}-\d{6}\.json',
+                        out), out
+    assert (fake.work / 'diagnostics').is_dir()
+    assert 'repo commit:' in result.stdout and 'output: ' + out in result.stdout
+    assert sorted(os.listdir(run_dir)) == ['checkpoints']  # the run directory is only read
+
+
+@pytest.mark.parametrize('args, message', [
+    ([], 'Usage'),
+    (['{run}'], 'Usage'),
+    (['{work}/other/{name}', '{run}/checkpoints/best-epoch10.ckpt'], 'directly in'),
+    (['{work}/runs', '{run}/checkpoints/best-epoch10.ckpt'], 'directly in'),
+    (['{run}/checkpoints', '{run}/checkpoints/best-epoch10.ckpt'], 'directly in'),
+    (['runs/{name}', '{run}/checkpoints/best-epoch10.ckpt'], 'directly in'),
+    (['{work}/runs/missing', '{work}/runs/missing/checkpoints/best-epoch10.ckpt'], 'run directory not found'),
+    (['{run}', '{run}/checkpoints/last.ckpt'], 'best-epochNN.ckpt'),
+    (['{run}', '{work}/best-epoch10.ckpt'], 'best-epochNN.ckpt'),
+    (['{run}', '{run}/checkpoints/best-epoch11.ckpt'], 'checkpoint not found'),
+    (['{run}', '{run}/checkpoints/best-epoch10.ckpt', '--out', '/tmp/x.json'], 'set by the job'),
+    (['{run}', '{run}/checkpoints/best-epoch10.ckpt', '--out=/tmp/x.json'], 'set by the job'),
+    (['{run}', '{run}/checkpoints/best-epoch10.ckpt', '--run-dir', '/tmp'], 'set by the job'),
+    (['{run}', '{run}/checkpoints/best-epoch10.ckpt', '--limit-batches', '2'], 'set by the job'),
+])
+def test_diagnose_job_refusals(fake, args, message):
+    calls = stub_venv(fake)
+    run_dir = put_run(fake)
+    (fake.work / 'best-epoch10.ckpt').write_bytes(b'x')
+    args = [a.format(run=run_dir, work=fake.work, name=run_dir.name) for a in args]
+    result = fake.run('diagnose_resolution.sbatch', {'SLURM_CPUS_PER_TASK': '4'}, args)
+    assert result.returncode in (1, 2) and message in result.stderr, result.stdout + result.stderr
+    assert not calls.exists() or 'diagnose_resolution' not in calls.read_text()
+    assert not (fake.work / 'diagnostics').exists()
+
+
+def test_diagnose_job_refuses_uncommitted_changes(fake):
+    calls = stub_venv(fake)
+    run_dir = put_run(fake)
+    (fake.repo / 'part_1' / 'configs' / 'joint.yaml').write_text('# changed\n')
+    result = fake.run('diagnose_resolution.sbatch', {'SLURM_CPUS_PER_TASK': '4'},
+                      [str(run_dir), str(run_dir / 'checkpoints' / 'best-epoch10.ckpt')])
+    assert result.returncode == 1 and 'uncommitted changes' in result.stderr
+    assert not calls.exists() or 'diagnose_resolution' not in calls.read_text()
 
 
 # --- setup_venv_hf.sh and backup_runs_hf.sh -----------------------------------------------------------------------

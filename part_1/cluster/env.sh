@@ -9,6 +9,7 @@ export AII_VENV=${AII_WORK}/venv
 export AII_VENV_HF=${AII_WORK}/venv_hf
 export AII_LOGS=${AII_WORK}/logs
 export AII_RUNS=${AII_WORK}/runs
+export AII_DIAGNOSTICS=${AII_WORK}/diagnostics
 export AII_SYNSCAPES=${AII_WORK}/synscapes
 export AII_CHUNKS=${AII_SYNSCAPES}/chunks
 export AII_RAW=${AII_SYNSCAPES}/raw

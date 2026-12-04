@@ -1,0 +1,41 @@
+# Input-resolution diagnosis of depth models
+
+The adaptive-bins model (`adaptive_depth`) resizes its 1/4-resolution decoder features to a fixed 16x16 grid
+(`LatentsExtractor`, bilinear, no antialiasing); the 256 grid cells become the 256 latents, one per bin. On the 256x256
+training crops (features 64x64) each cell summarizes a 4x4 area; on the 1440x704 validation frames (features 360x176)
+bilinear resizing samples only a few feature points per cell, from a non-square area. The tool measures how much of
+the validation error comes from this difference in input size, on one checkpoint, without retraining.
+
+## Modes
+
+All modes use the validation split (2500 images), the validation transforms and `MetricsDepth`, as validation during
+training does.
+
+| Mode | Input to the model | Models |
+| --- | --- | --- |
+| `full` | full frames, as in validation; must reproduce the metrics logged for the checkpoint epoch | all with depth |
+| `tiled` | overlapping square tiles (default: training-crop size, stride half a tile), predicted separately; predictions averaged where tiles overlap | all with depth |
+| `full_areapool` | full frames, latent grid area-averaged (`adaptive_avg_pool2d`) instead of bilinearly resized; inference only, same weights | models with a `LatentsExtractor` |
+
+Reading: `tiled` and `full_areapool` much better than `full` on the adaptive model, while `tiled` costs little on a
+convolutional model (`baseline_depth`), means the adaptive model depends on input size through the latent sampling.
+
+## Run on the cluster
+
+```bash
+RUN=/scratch.hpc/marco.zocco2/industry/runs/<run>
+sbatch /scratch.hpc/marco.zocco2/AI_in_industry/part_1/cluster/diagnose_resolution.sbatch \
+    "$RUN" "$RUN"/checkpoints/best-epochNN.ckpt
+```
+
+Optional arguments: `--modes full tiled full_areapool` (default: every mode the model supports), `--tile N`,
+`--stride N`. The job refuses a run directory outside `industry/runs`, a checkpoint other than
+`<run>/checkpoints/best-epochNN.ckpt`, and uncommitted changes in the repo. It only reads the run directory.
+
+Output: `industry/diagnostics/<run>_<checkpoint>_<time>.json` (an existing file is never overwritten) with, per mode,
+all depth metrics, the number of images, the time, and the difference to the metrics logged at the checkpoint epoch
+(`minus_logged`); plus the tile settings and the commit, host and device of the diagnosis. Job log:
+`industry/logs/ai_in_industry_diagnose_<job>.log`; one line per mode is printed there as well.
+
+Locally (any machine with the dataset): `python -m source.scripts.diagnose_resolution --run-dir <abs> --checkpoint
+<abs> --out <abs .json>` from `part_1/`.
