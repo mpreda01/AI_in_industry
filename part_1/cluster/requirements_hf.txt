@@ -1,0 +1,3 @@
+# Virtualenv of the run backup (cluster/setup_venv_hf.sh), separate from the training virtualenv.
+# Latest release on PyPI as of 2026-12-03.
+huggingface_hub==2.5.0

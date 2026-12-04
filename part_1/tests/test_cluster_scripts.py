@@ -165,7 +165,7 @@ def server(tmp_path):
 def test_env_paths_avoid_home_and_the_other_project(tmp_path):
     names = ('AII_REPO AII_PART1 AII_WORK AII_VENV AII_LOGS AII_RUNS AII_SYNSCAPES AII_CHUNKS AII_RAW AII_PROCESSED '
              'AII_CACHE XDG_CACHE_HOME HF_HOME TORCH_HOME PIP_CACHE_DIR WANDB_CACHE_DIR WANDB_CONFIG_DIR '
-             'WANDB_DATA_DIR MPLCONFIGDIR IMAGEIO_USERDIR').split()
+             'WANDB_DATA_DIR MPLCONFIGDIR IMAGEIO_USERDIR AII_VENV_HF HF_TOKEN_PATH').split()
     out = source_env(os.path.join(CLUSTER_DIR, 'env.sh'), tmp_path, ' && '.join(f'echo "${n}"' for n in names))
     values = dict(zip(names, out.stdout.split()))
     assert len(values) == len(names) and all(os.path.isabs(v) for v in values.values())
@@ -174,7 +174,8 @@ def test_env_paths_avoid_home_and_the_other_project(tmp_path):
         assert not any(value == f'{SCRATCH}/{p}' or value.startswith(f'{SCRATCH}/{p}/') for p in PROTECTED), name
     for name in ('XDG_CACHE_HOME', 'HF_HOME', 'TORCH_HOME', 'PIP_CACHE_DIR'):
         assert values[name].startswith(f'{SCRATCH}/.cache'), name
-    for name in ('WANDB_CACHE_DIR', 'WANDB_CONFIG_DIR', 'WANDB_DATA_DIR', 'MPLCONFIGDIR', 'IMAGEIO_USERDIR'):
+    for name in ('WANDB_CACHE_DIR', 'WANDB_CONFIG_DIR', 'WANDB_DATA_DIR', 'MPLCONFIGDIR', 'IMAGEIO_USERDIR',
+                 'HF_TOKEN_PATH'):
         assert values[name].startswith(f'{SCRATCH}/industry/tool_dirs/'), name
 
 
@@ -402,3 +403,78 @@ def test_train_job_refuses_uncommitted_changes(fake):
                       [str(fake.repo / 'part_1' / 'configs' / 'joint.yaml'), '42'])
     assert result.returncode == 1 and 'uncommitted changes' in result.stderr
     assert not calls.exists() or 'source.scripts.train' not in calls.read_text()
+
+
+# --- setup_venv_hf.sh and backup_runs_hf.sh -----------------------------------------------------------------------
+
+def test_env_backup_settings(tmp_path):
+    out = source_env(os.path.join(CLUSTER_DIR, 'env.sh'), tmp_path,
+                     'echo "$AII_VENV_HF $HF_TOKEN_PATH $AII_HF_REPO $HF_HUB_DISABLE_TELEMETRY $AII_VENV"')
+    venv_hf, token, repo, telemetry, venv = out.stdout.split()
+    assert venv_hf == f'{SCRATCH}/industry/venv_hf' and venv_hf != venv
+    assert token == f'{SCRATCH}/industry/tool_dirs/hf_token'  # not in the shared cache under HF_HOME
+    assert re.fullmatch(r'[\w.-]+/[\w.-]+', repo) and telemetry == '1'
+
+
+def test_setup_venv_hf(fake):
+    (fake.cluster / 'requirements_hf.txt').write_text('')  # no download in the test
+    subprocess.run(fake.git + ['commit', '-q', '-am', 'empty requirements'], check=True)
+    result = fake.run('setup_venv_hf.sh')
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (fake.work / 'venv_hf' / 'bin' / 'python').exists() and not (fake.work / 'venv').exists()
+    logs = os.listdir(fake.work / 'logs')
+    assert any(n.startswith('ai_in_industry_setup_venv_hf_') for n in logs)
+    assert any(n.startswith('ai_in_industry_venv_hf_freeze_') for n in logs)
+    again = fake.run('setup_venv_hf.sh')
+    assert again.returncode == 1 and 'already exists' in again.stderr
+    assert not any(fake.home.iterdir())
+
+
+def stub_venv_hf(fake):
+    """AII_VENV_HF/bin/python that records its arguments."""
+    bin_dir = fake.work / 'venv_hf' / 'bin'
+    bin_dir.mkdir(parents=True)
+    calls = fake.work / 'calls_hf.jsonl'
+    stub = bin_dir / 'python'
+    stub.write_text(f'#!{sys.executable}\nimport json, sys\n'
+                    f'open({str(calls)!r}, "a").write(json.dumps(sys.argv[1:]) + "\\n")\n')
+    stub.chmod(0o755)
+    return calls
+
+
+def put_token(fake, mode=0o600):
+    token = fake.work / 'tool_dirs' / 'hf_token'
+    token.parent.mkdir(parents=True, exist_ok=True)
+    token.write_text('hf_test')
+    token.chmod(mode)
+
+
+@pytest.mark.parametrize('args', [[], ['--dry-run']])
+def test_backup_command(fake, args):
+    calls = stub_venv_hf(fake)
+    put_token(fake)
+    result = fake.run('backup_runs_hf.sh', args=args)
+    assert result.returncode == 0, result.stdout + result.stderr
+    recorded = [json.loads(line) for line in calls.read_text().splitlines()]
+    w = str(fake.work)
+    repo = source_env(fake.cluster / 'env.sh', fake.home, 'echo "$AII_HF_REPO"').stdout.strip()
+    assert recorded == [['-m', 'source.scripts.backup_runs_hf', '--runs-dir', f'{w}/runs', '--logs-dir', f'{w}/logs',
+                         '--repo', repo, *args]]
+    assert any(n.startswith('ai_in_industry_backup_') for n in os.listdir(fake.work / 'logs'))
+    assert 'repo commit:' in result.stdout and 'hf_test' not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize('setup, args, message', [
+    ('ok', ['--force'], 'Usage'),
+    ('ok', ['--dry-run', 'x'], 'Usage'),
+    ('no_venv', [], 'no backup virtualenv'),
+    ('no_token', [], 'no token file'),
+    ('open_token', [], 'mode 600'),
+])
+def test_backup_refusals(fake, setup, args, message):
+    calls = stub_venv_hf(fake) if setup != 'no_venv' else fake.work / 'calls_hf.jsonl'
+    if setup != 'no_token':
+        put_token(fake, 0o644 if setup == 'open_token' else 0o600)
+    result = fake.run('backup_runs_hf.sh', args=args)
+    assert result.returncode in (1, 2) and message in result.stderr, result.stdout + result.stderr
+    assert not calls.exists()

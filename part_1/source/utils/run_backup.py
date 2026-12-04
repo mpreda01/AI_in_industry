@@ -1,0 +1,116 @@
+"""Selection of finished training runs and of their files for the off-cluster backup. Standard library only, so the
+backup virtualenv does not need the training dependencies.
+
+A run is finished when the job log of train.sbatch names its run directory ("Run directory: ...", printed by
+source.scripts.train) and ends with the "done: ..." line, which train.sbatch prints only after the training
+process exited with status 0.
+"""
+import os
+import re
+from dataclasses import dataclass
+
+JOB_LOG_RE = re.compile(r'^ai_in_industry_train_(\d+)\.log$')
+RUN_DIR_RE = re.compile(r'^Run directory: (.+)$', re.MULTILINE)
+DONE_RE = re.compile(r'^done: ', re.MULTILINE)
+EXCLUDED_DIRS = ('predictions',)  # top-level folders of a run directory left out of the backup
+CHECKPOINT_DIR = 'checkpoints'    # top-level folder; only the best checkpoint is backed up (last.ckpt is for resuming)
+BEST_CHECKPOINT_RE = re.compile(r'^best-.*\.ckpt$')
+CHECKPOINT_SUFFIX = '.ckpt'
+REPO_RUNS = 'runs'  # folder of the backup repo that holds one folder per run
+
+
+@dataclass
+class FinishedRun:
+    name: str        # run directory name, e.g. joint_seed42_20261202-201424
+    run_dir: str     # absolute path of the run directory
+    job_id: str
+    job_files: list  # absolute paths of the job .log and, if present, .err
+
+
+def require_absolute(where, path):
+    """Return the normalized path; ValueError if it is relative (same rule as source.utils.config, which cannot be
+    imported here: it needs the training dependencies)."""
+    if not os.path.isabs(path):
+        raise ValueError(f'{where} must be an absolute path, got {path!r}')
+    return os.path.normpath(path)
+
+
+def find_runs(runs_dir, logs_dir):
+    """Return (finished, skipped).
+
+    finished: one FinishedRun per run directory whose job log ends with "done:", sorted by name.
+    skipped: (name, reason) for every other run directory in runs_dir and for job logs that do not name a run
+    directory inside runs_dir.
+    """
+    runs_dir = require_absolute('runs_dir', runs_dir)
+    logs_dir = require_absolute('logs_dir', logs_dir)
+    finished, pending, skipped = {}, {}, []
+    for log_name in sorted(os.listdir(logs_dir)):
+        match = JOB_LOG_RE.match(log_name)
+        if not match:
+            continue
+        job_id = match.group(1)
+        log_path = os.path.join(logs_dir, log_name)
+        with open(log_path, errors='replace') as f:
+            text = f.read()
+        run_match = RUN_DIR_RE.search(text)
+        if run_match is None:
+            skipped.append((log_name, 'no run directory in the job log'))
+            continue
+        run_dir = os.path.normpath(run_match.group(1).strip())
+        if not os.path.isabs(run_dir) or os.path.dirname(run_dir) != runs_dir:
+            skipped.append((log_name, f'run directory outside {runs_dir}: {run_dir}'))
+            continue
+        name = os.path.basename(run_dir)
+        if not os.path.isdir(run_dir):
+            skipped.append((log_name, f'run directory missing: {run_dir}'))
+            continue
+        if DONE_RE.search(text) is None:
+            pending[name] = f'job {job_id} not finished (running, failed or cancelled)'
+            continue
+        if name in finished:
+            raise ValueError(f'run {name} is named by two finished job logs: {finished[name].job_id} and {job_id}')
+        err_path = os.path.join(logs_dir, f'ai_in_industry_train_{job_id}.err')
+        job_files = [log_path] + ([err_path] if os.path.isfile(err_path) else [])
+        finished[name] = FinishedRun(name=name, run_dir=run_dir, job_id=job_id, job_files=job_files)
+    for name in sorted(os.listdir(runs_dir)):
+        if name not in finished and os.path.isdir(os.path.join(runs_dir, name)):
+            skipped.append((name, pending.get(name, 'no job log names this run directory')))
+    return [finished[n] for n in sorted(finished)], skipped
+
+
+def backup_files(run):
+    """Return [(local path, path in the repo)] for one finished run: every regular file of the run directory except
+    the top-level EXCLUDED_DIRS, with only the best checkpoint (checkpoints/best-*.ckpt) and no other checkpoint file,
+    plus the job logs under <run>/job/. Symbolic links are skipped (W&B links latest-run and debug logs to files that
+    are inside the run directory anyway)."""
+    files = []
+    for root, dirs, names in os.walk(run.run_dir):
+        rel_root = os.path.relpath(root, run.run_dir)
+        dirs[:] = sorted(d for d in dirs if not os.path.islink(os.path.join(root, d))
+                         and not (rel_root == '.' and d in EXCLUDED_DIRS))
+        for name in sorted(names):
+            path = os.path.join(root, name)
+            if os.path.islink(path):
+                continue
+            if rel_root == CHECKPOINT_DIR:
+                if not BEST_CHECKPOINT_RE.match(name):
+                    continue
+            elif name.endswith(CHECKPOINT_SUFFIX):
+                continue
+            rel = name if rel_root == '.' else f'{rel_root.replace(os.sep, "/")}/{name}'
+            files.append((path, f'{REPO_RUNS}/{run.name}/{rel}'))
+    for path in run.job_files:
+        files.append((path, f'{REPO_RUNS}/{run.name}/job/{os.path.basename(path)}'))
+    return files
+
+
+def best_checkpoints(files):
+    """Repo paths of the best checkpoints in a backup_files list (one per run with save_top_k=1)."""
+    return [repo_path for _, repo_path in files if f'/{CHECKPOINT_DIR}/' in repo_path]
+
+
+def marker_path(run):
+    """Path in the repo whose presence means the run is already backed up (its job log, uploaded in the same commit
+    as the rest of the run)."""
+    return f'{REPO_RUNS}/{run.name}/job/ai_in_industry_train_{run.job_id}.log'
