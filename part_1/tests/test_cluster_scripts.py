@@ -410,8 +410,8 @@ def test_train_job_refuses_uncommitted_changes(fake):
 def put_run(fake, name='adaptive_depth_seed42_20261203-231834', checkpoint='best-epoch10.ckpt'):
     run_dir = fake.work / 'runs' / name
     (run_dir / 'checkpoints').mkdir(parents=True)
-    (run_dir / 'checkpoints' / checkpoint).write_bytes(b'x')
-    (run_dir / 'checkpoints' / 'last.ckpt').write_bytes(b'x')
+    for file in (checkpoint, 'last.ckpt', 'last-epoch49.ckpt', 'epoch04.ckpt'):
+        (run_dir / 'checkpoints' / file).write_bytes(b'x')
     return run_dir
 
 
@@ -428,7 +428,7 @@ def test_diagnose_job_command(fake):
     out = args[args.index('--out') + 1]
     assert args[:6] == ['-u', '-m', 'source.scripts.diagnose_resolution', '--run-dir', str(run_dir), '--checkpoint']
     assert args[6] == checkpoint and args[-3:] == ['--modes', 'full', 'tiled']
-    assert re.fullmatch(re.escape(str(fake.work / 'diagnostics' / run_dir.name)) + r'_best-epoch10_\d{8}-\d{6}\.json',
+    assert re.fullmatch(re.escape(str(fake.work / 'diagnostics' / run_dir.name)) + r'_best-epoch10_\d{8}-\d{6}_job9\.json',
                         out), out
     assert (fake.work / 'diagnostics').is_dir()
     assert 'repo commit:' in result.stdout and 'output: ' + out in result.stdout
@@ -443,7 +443,9 @@ def test_diagnose_job_command(fake):
     (['{run}/checkpoints', '{run}/checkpoints/best-epoch10.ckpt'], 'directly in'),
     (['runs/{name}', '{run}/checkpoints/best-epoch10.ckpt'], 'directly in'),
     (['{work}/runs/missing', '{work}/runs/missing/checkpoints/best-epoch10.ckpt'], 'run directory not found'),
-    (['{run}', '{run}/checkpoints/last.ckpt'], 'best-epochNN.ckpt'),
+    (['{run}', '{run}/checkpoints/last.ckpt'], 'best-epochNN.ckpt, last-epochNN.ckpt or epochNN.ckpt'),
+    (['{run}', '{run}/checkpoints/other.ckpt'], 'best-epochNN.ckpt, last-epochNN.ckpt or epochNN.ckpt'),
+    (['{run}', '{run}/checkpoints/epoch.ckpt'], 'best-epochNN.ckpt, last-epochNN.ckpt or epochNN.ckpt'),
     (['{run}', '{work}/best-epoch10.ckpt'], 'best-epochNN.ckpt'),
     (['{run}', '{run}/checkpoints/best-epoch11.ckpt'], 'checkpoint not found'),
     (['{run}', '{run}/checkpoints/best-epoch10.ckpt', '--out', '/tmp/x.json'], 'set by the job'),
@@ -460,6 +462,19 @@ def test_diagnose_job_refusals(fake, args, message):
     assert result.returncode in (1, 2) and message in result.stderr, result.stdout + result.stderr
     assert not calls.exists() or 'diagnose_resolution' not in calls.read_text()
     assert not (fake.work / 'diagnostics').exists()
+
+
+@pytest.mark.parametrize('name', ['last-epoch49.ckpt', 'epoch04.ckpt'])
+def test_diagnose_job_accepts_latest_and_periodic_checkpoints(fake, name):
+    calls = stub_venv(fake)
+    run_dir = put_run(fake)
+    checkpoint = str(run_dir / 'checkpoints' / name)
+    result = fake.run('diagnose_resolution.sbatch', {'SLURM_CPUS_PER_TASK': '4'}, [str(run_dir), checkpoint])
+    assert result.returncode == 0, result.stdout + result.stderr
+    args = [json.loads(line) for line in calls.read_text().splitlines() if line.strip() != '["--version"]'][0]
+    assert args[args.index('--checkpoint') + 1] == checkpoint
+    stem = name[:-len('.ckpt')]
+    assert re.fullmatch(rf'.*_{stem}_\d{{8}}-\d{{6}}_jobnone\.json', args[args.index('--out') + 1])
 
 
 def test_diagnose_job_refuses_uncommitted_changes(fake):

@@ -43,13 +43,18 @@ There is one experiment class for all cases. What changes between experiments is
 | 2. Branched (shared encoder, per-task ASPP + decoder) | `[semseg, depth]` | `deeplabv3p_multitask` |
 | 3. Depth as classification with adaptive bins | `[depth]` | `adaptive_depth` (bin logic implemented) |
 
+`adaptive_depth` has two variants, selected by `model.latents_source` and `model.bin_values`: `decoder` + `widths`
+(first-round implementation, AdaBins paper form; `configs/adaptive_depth.yaml`) and `bottleneck` + `projection` (as
+specified in the course handout; `configs/adaptive_depth_handout.yaml`).
+
 Unsupported combinations are rejected at start-up (e.g. `adaptive_depth` with `[semseg, depth]`).
 
 ## 2. Running
 
 **One experiment = one versioned config file** in `configs/` (`baseline_semseg`, `baseline_depth`, `joint`,
-`branched`, `adaptive_depth`). `experiment.name` equals the file name, and the files differ only in the keys that define
-the experiment (name, tasks, model, checkpoint monitor/mode, W&B group); `tests/test_config.py` checks both.
+`branched`, `adaptive_depth`, `adaptive_depth_handout`). `experiment.name` equals the file name, and the files differ only
+in the keys that define the experiment (name, tasks, model and adaptive variant, checkpoint monitor/mode, W&B group);
+`tests/test_config.py` checks both.
 The paths in a config are literal absolute paths (`paths.dataset_root` is read-only, `paths.output_dir` receives the
 run directories). Relative paths are rejected, for the `--config` argument as well: a relative path would depend on the
 current directory.
@@ -114,11 +119,11 @@ the section as prefix (`cfg.trainer_accelerator`, `cfg.wandb_mode`).
 | `experiment` | `name`, `seed`, `tasks`, `resume` |
 | `paths` | `dataset_root` (input), `output_dir` (output) |
 | `data` | `dataset`, `workers`, `workers_validation`, `batch_size_validation` |
-| `model` | `model_name`, `model_encoder_name`, `pretrained`, adaptive-bins keys (`num_bins`, `num_heads`, `expansion`, `num_transformer_layers`) |
+| `model` | `model_name`, `model_encoder_name`, `pretrained`, adaptive-bins keys (`num_bins`, `num_heads`, `expansion`, `num_transformer_layers`, `latents_source`, `bin_values`, `positional_embedding`) |
 | `optimization` | `num_epochs`, `batch_size`, `optimizer`, `optimizer_lr`, `optimizer_momentum`, `optimizer_weight_decay`, `optimizer_float_16`, `lr_scheduler`, `lr_scheduler_power` |
 | `loss` | `loss_weight_semseg`, `loss_weight_depth`, `loss_weight_aux`, `depth_loss` (`l1`/`l2`), `normalize_depth_loss` |
 | `augmentation` | `aug_input_crop_size`, `aug_geom_*` |
-| `trainer` | `accelerator`, `devices`, `log_every_n_steps`, `num_sanity_val_steps`, `limit_*_batches` (debug), `checkpoint_monitor`, `checkpoint_mode`, `save_last_checkpoint`, `test_after_fit` |
+| `trainer` | `accelerator`, `devices`, `log_every_n_steps`, `num_sanity_val_steps`, `limit_*_batches` (debug), `checkpoint_monitor`, `checkpoint_mode`, `save_last_checkpoint`, `checkpoint_every_n_epochs`, `test_after_fit` |
 | `wandb` | `mode` (`online`/`offline`/`disabled`), `project`, `entity`, `group`, `tags`, `notes`, `key_file` |
 | `visualization` | `num_steps_visualization_*`, `visualize_*`, `observe_train_ids`, `observe_valid_ids` |
 
@@ -139,7 +144,8 @@ wiped its log directory).
   config.yaml            resolved config (env vars expanded, overrides applied); re-run with --config <this file>
   run_info.json          seed, git commit, git dirty flag, host, python/torch versions, GPU name, timestamp
   git_diff.patch         only if the working tree was dirty: `git diff HEAD` at start (code that is not in the commit)
-  checkpoints/           best-epochNN.ckpt (best by trainer.checkpoint_monitor) and last.ckpt (if save_last_checkpoint)
+  checkpoints/           best-epochNN.ckpt (best by trainer.checkpoint_monitor), last-epochNN.ckpt (latest epoch, if
+                         save_last_checkpoint), epochNN.ckpt (every N epochs, if checkpoint_every_n_epochs)
   csv/version_0/         metrics.csv (every logged scalar) and hparams.yaml
   wandb/                 W&B files (when wandb.mode is online/offline)
   final_metrics.json     monitor name, best checkpoint path and score, last-epoch validation metrics
@@ -150,7 +156,8 @@ Reproducibility: seed (`seed_everything(..., workers=True)`, also dataloader wor
 dirty-tree patch are stored together with the checkpoints. Runs on different hardware are not bit-identical
 (no deterministic-algorithms flag is set).
 
-Resume: set `experiment.resume=<path to .ckpt>` (use `last.ckpt` to continue). The resumed run writes to a **new** run
+Resume: set `experiment.resume=<path to .ckpt>` (use `last-epochNN.ckpt` to continue; the `last.ckpt` of runs before
+this change is a copy of the best checkpoint, not the latest epoch). The resumed run writes to a **new** run
 directory. To evaluate or continue from a checkpoint in code:
 `ExperimentMultiTask.load_from_checkpoint(path, cfg=cfg, weights_only=False)` with `cfg` built from the run's `config.yaml`
 (see `tests/test_training.py`).

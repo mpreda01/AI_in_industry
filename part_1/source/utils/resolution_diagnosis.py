@@ -23,7 +23,7 @@ import torch.nn.functional as F
 from source.models.model_parts import LatentsExtractor
 
 MODES = ('full', 'tiled', 'full_areapool')
-CHECKPOINT_RE = re.compile(r'^best-epoch(\d+)\.ckpt$')
+CHECKPOINT_RE = re.compile(r'^(?:best-epoch|last-epoch|epoch)(\d+)\.ckpt$')  # best, latest, periodic
 LOGGED_PREFIX = 'metrics_task_depth/'
 
 
@@ -127,7 +127,7 @@ def evaluate_depth(net, loader, metrics, mode, tile, stride, device, limit_batch
 def checkpoint_epoch(checkpoint):
     match = CHECKPOINT_RE.match(os.path.basename(checkpoint))
     if not match:
-        raise ValueError(f'not a best-epochNN.ckpt checkpoint: {checkpoint}')
+        raise ValueError(f'not a best-epochNN.ckpt, last-epochNN.ckpt or epochNN.ckpt checkpoint: {checkpoint}')
     return int(match.group(1))
 
 

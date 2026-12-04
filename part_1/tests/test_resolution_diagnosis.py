@@ -20,7 +20,7 @@ CONFIGS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 def adaptive_cfg():
     return Namespace(model_encoder_name='resnet18', pretrained=False, num_bins=256, num_heads=8, expansion=2,
-                     num_transformer_layers=1)
+                     num_transformer_layers=1, latents_source='decoder', bin_values='widths', positional_embedding=True)
 
 
 class PixelwiseNet(torch.nn.Module):
@@ -153,7 +153,10 @@ def test_evaluate_depth_rejects_unknown_mode():
 def test_checkpoint_epoch():
     assert rd.checkpoint_epoch('/r/checkpoints/best-epoch09.ckpt') == 9
     assert rd.checkpoint_epoch('/r/checkpoints/best-epoch49.ckpt') == 49
-    for bad in ('/r/checkpoints/last.ckpt', '/r/checkpoints/best-epoch9x.ckpt'):
+    assert rd.checkpoint_epoch('/r/checkpoints/last-epoch49.ckpt') == 49
+    assert rd.checkpoint_epoch('/r/checkpoints/epoch05.ckpt') == 5
+    for bad in ('/r/checkpoints/last.ckpt', '/r/checkpoints/best-epoch9x.ckpt', '/r/checkpoints/epoch=3.ckpt',
+                '/r/checkpoints/last-epoch.ckpt'):
         with pytest.raises(ValueError):
             rd.checkpoint_epoch(bad)
 
@@ -266,3 +269,40 @@ def test_diagnosis_refusals(tiny_dataset, tmp_path, cpu_only):
     semseg_dir = tiny_run(tiny_dataset, tmp_path, 'baseline_semseg.yaml', 'optimization.num_epochs=1')
     with pytest.raises(ValueError, match='no depth task'):
         diagnose(['--run-dir', semseg_dir, '--checkpoint', best_checkpoint(semseg_dir), '--out', out])
+
+
+def test_diagnosis_of_a_handout_run_on_latest_and_periodic_checkpoints(tiny_dataset, tmp_path, cpu_only):
+    run_dir = tiny_run(tiny_dataset, tmp_path, 'adaptive_depth_handout.yaml', 'model.num_transformer_layers=1',
+                       'trainer.checkpoint_every_n_epochs=1')
+    ckpt = os.path.join(run_dir, 'checkpoints')
+    assert {'epoch00.ckpt', 'epoch01.ckpt', 'last-epoch01.ckpt'} <= set(os.listdir(ckpt))
+    for name, epoch in (('epoch00.ckpt', 0), ('epoch01.ckpt', 1), ('last-epoch01.ckpt', 1)):
+        out = str(tmp_path / f'{name}.json')
+        diagnose(['--run-dir', run_dir, '--checkpoint', os.path.join(ckpt, name), '--out', out])
+        with open(out) as f:
+            result = json.load(f)
+        assert result['checkpoint_epoch'] == epoch
+        assert list(result['modes']) == ['full', 'tiled', 'full_areapool']
+        for metric, diff in result['modes']['full']['minus_logged'].items():  # full = logged at that epoch
+            assert abs(diff) < 1e-4 * max(1.0, abs(result['logged_at_checkpoint_epoch'][metric])), (name, metric)
+
+
+def test_diagnosis_of_a_run_made_before_the_later_config_keys(tiny_dataset, tmp_path, cpu_only):
+    """Runs trained before model.latents_source / bin_values / positional_embedding and
+    trainer.checkpoint_every_n_epochs existed (all runs up to 2c7c1e4) are evaluated with the first-round values."""
+    import yaml
+    run_dir = tiny_run(tiny_dataset, tmp_path, 'adaptive_depth.yaml', 'model.num_transformer_layers=1')
+    path = os.path.join(run_dir, 'config.yaml')
+    with open(path) as f:
+        raw = yaml.safe_load(f)
+    for section, key in (('model', 'latents_source'), ('model', 'bin_values'), ('model', 'positional_embedding'),
+                         ('trainer', 'checkpoint_every_n_epochs')):
+        del raw[section][key]
+    with open(path, 'w') as f:
+        yaml.safe_dump(raw, f)
+    out = str(tmp_path / 'old.json')
+    diagnose(['--run-dir', run_dir, '--checkpoint', best_checkpoint(run_dir), '--out', out, '--modes', 'full'])
+    with open(out) as f:
+        result = json.load(f)
+    for metric, diff in result['modes']['full']['minus_logged'].items():
+        assert abs(diff) < 1e-4 * max(1.0, abs(result['logged_at_checkpoint_epoch'][metric])), metric

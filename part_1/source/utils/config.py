@@ -79,6 +79,9 @@ SCHEMA = {
         'num_heads': _INT,              # adaptive_depth only
         'expansion': _INT,              # adaptive_depth only
         'num_transformer_layers': _INT,  # adaptive_depth only
+        'latents_source': _choice('decoder', 'bottleneck'),  # adaptive_depth only: features the bins are taken from
+        'bin_values': _choice('widths', 'projection'),       # adaptive_depth only: how a bin gets its depth value
+        'positional_embedding': _BOOL,  # adaptive_depth only: learnable embedding added to the bins
     },
     'optimization': {
         'num_epochs': _INT,
@@ -120,7 +123,8 @@ SCHEMA = {
         'limit_test_batches': _NUM_OPT,
         'checkpoint_monitor': _STR,     # logged metric that selects the best checkpoint
         'checkpoint_mode': _choice('max', 'min'),
-        'save_last_checkpoint': _BOOL,  # also keep last.ckpt (needed to resume; doubles checkpoint disk usage)
+        'save_last_checkpoint': _BOOL,  # also keep the latest epoch as last-epochNN.ckpt (resume, final weights)
+        'checkpoint_every_n_epochs': _INT_OPT,  # null = off; N = also keep a checkpoint every N epochs (epochNN.ckpt)
         'test_after_fit': _BOOL,        # write test-split predictions with the best checkpoint
     },
     'wandb': {
@@ -286,6 +290,25 @@ def build_config(raw, overrides=()):
     return cfg
 
 
+# Keys added to SCHEMA after runs were made, with the value that reproduces the code those runs ran with. Used only to
+# read the config.yaml saved in an existing run directory (evaluation); experiment files must contain every key.
+KEYS_ADDED_LATER = {
+    ('model', 'latents_source'): 'decoder',
+    ('model', 'bin_values'): 'widths',
+    ('model', 'positional_embedding'): True,
+    ('trainer', 'checkpoint_every_n_epochs'): None,
+}
+
+
+def build_run_config(raw):
+    """Config of an existing run from its saved config.yaml (nested dict). Keys added to the schema after the run
+    get the value of KEYS_ADDED_LATER; a key present in the file is never changed."""
+    raw = {section: dict(values or {}) for section, values in raw.items()}
+    for (section, key), value in KEYS_ADDED_LATER.items():
+        raw.setdefault(section, {}).setdefault(key, value)
+    return build_config(raw)
+
+
 # Whether a lower or higher value is better, keyed by the part of the metric name after the last '/'.
 # Used to catch a checkpoint_monitor / checkpoint_mode mismatch, which silently keeps the WORST checkpoint
 # instead of the best (e.g. monitoring an error metric like si_log_rmse with checkpoint_mode: max).
@@ -334,6 +357,8 @@ def validate_config(cfg):
             raise ValueError(f'loss.{name} must be >= 0')
     if cfg.batch_size < 1 or cfg.num_epochs < 1:
         raise ValueError('optimization.batch_size and optimization.num_epochs must be >= 1')
+    if cfg.trainer_checkpoint_every_n_epochs is not None and cfg.trainer_checkpoint_every_n_epochs < 1:
+        raise ValueError('trainer.checkpoint_every_n_epochs must be null or >= 1')
     if not all(isinstance(i, int) and not isinstance(i, bool)
                for i in cfg.observe_train_ids + cfg.observe_valid_ids):
         raise TypeError('visualization.observe_*_ids must be lists of integers')

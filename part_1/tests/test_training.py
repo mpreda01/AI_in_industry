@@ -178,3 +178,59 @@ def test_wandb_offline_logging_and_visualization(tiny_dataset, tmp_path, monkeyp
     for key in (b'imgs_train/batch_crops', b'imgs_val/observed_samples', b'histograms/pred_depth_meters',
                 b'loss_train/total'):
         assert key in logged, key
+
+
+def checkpoint_files(run_dir):
+    return sorted(os.listdir(os.path.join(run_dir, 'checkpoints')))
+
+
+def stored_epoch(path):
+    import torch
+    return torch.load(path, map_location='cpu', weights_only=False)['epoch']
+
+
+def test_latest_and_periodic_checkpoints(tiny_dataset, tmp_path, monkeypatch, cpu_only):
+    """last-epochNN.ckpt always holds the last epoch (Lightning's own last.ckpt is written only with a new best);
+    epochNN.ckpt every N epochs; the best checkpoint is still selected by the monitor."""
+    run_dir = run_training(
+        tiny_dataset, tmp_path, monkeypatch, 'optimization.num_epochs=3', 'trainer.test_after_fit=false',
+        'trainer.save_last_checkpoint=true', 'trainer.checkpoint_every_n_epochs=2',
+        # a monitor that is best at epoch 0 (Lightning's epoch counter): the latest epoch must still be kept
+        'trainer.checkpoint_monitor=epoch', 'trainer.checkpoint_mode=min')
+    files = checkpoint_files(run_dir)
+    best = [f for f in files if f.startswith('best-epoch')]
+    assert best == ['best-epoch00.ckpt'] and 'last.ckpt' not in files
+    assert [f for f in files if not f.startswith('best-epoch')] == ['epoch01.ckpt', 'last-epoch02.ckpt']
+    ckpt = os.path.join(run_dir, 'checkpoints')
+    assert stored_epoch(os.path.join(ckpt, 'last-epoch02.ckpt')) == 2
+    assert stored_epoch(os.path.join(ckpt, 'epoch01.ckpt')) == 1
+    with open(os.path.join(run_dir, 'final_metrics.json')) as f:
+        assert os.path.basename(json.load(f)['best_model_path']) == best[0]
+    assert stored_epoch(os.path.join(ckpt, best[0])) == int(best[0][len('best-epoch'):-len('.ckpt')])
+
+
+def test_checkpoint_every_epoch_together_with_latest(tiny_dataset, tmp_path, monkeypatch, cpu_only):
+    run_dir = run_training(
+        tiny_dataset, tmp_path, monkeypatch, 'optimization.num_epochs=2', 'trainer.test_after_fit=false',
+        'trainer.save_last_checkpoint=true', 'trainer.checkpoint_every_n_epochs=1')
+    assert [f for f in checkpoint_files(run_dir) if not f.startswith('best-epoch')] == \
+        ['epoch00.ckpt', 'epoch01.ckpt', 'last-epoch01.ckpt']
+
+
+def test_only_the_best_checkpoint_by_default_switches(tiny_dataset, tmp_path, monkeypatch, cpu_only):
+    run_dir = run_training(tiny_dataset, tmp_path, monkeypatch, 'optimization.num_epochs=1',
+                           'trainer.test_after_fit=false')  # save_last_checkpoint=false, no periodic checkpoints
+    files = checkpoint_files(run_dir)
+    assert len(files) == 1 and files[0].startswith('best-epoch')
+
+
+def test_resume_from_the_latest_checkpoint(tiny_dataset, tmp_path, monkeypatch, cpu_only):
+    common = ['trainer.test_after_fit=false', 'trainer.save_last_checkpoint=true', 'trainer.checkpoint_every_n_epochs=1']
+    first = run_training(tiny_dataset, tmp_path, monkeypatch, 'optimization.num_epochs=1', *common)
+    latest = os.path.join(first, 'checkpoints', 'last-epoch00.ckpt')
+    time.sleep(1.1)
+    second = run_training(tiny_dataset, tmp_path, monkeypatch, 'optimization.num_epochs=2', *common,
+                          f'experiment.resume={latest}')
+    assert second != first
+    assert 'last-epoch01.ckpt' in checkpoint_files(second)
+    assert stored_epoch(os.path.join(second, 'checkpoints', 'last-epoch01.ckpt')) == 1

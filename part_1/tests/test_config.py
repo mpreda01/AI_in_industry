@@ -5,7 +5,8 @@ import os
 import pytest
 import yaml
 
-from source.utils.config import build_config, config_to_nested, parse_overrides, load_config
+from source.utils.config import (KEYS_ADDED_LATER, build_config, build_run_config, config_to_nested,
+                                 parse_overrides, load_config)
 
 PART1_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REFERENCE_CONFIG = os.path.join(PART1_DIR, 'config.yaml')
@@ -15,7 +16,7 @@ BASE_CONFIG = os.path.join(PART1_DIR, 'configs', 'joint.yaml')
 
 # Keys that define an experiment; every other key must be identical across the experiment configs.
 EXPERIMENT_DEFINING_KEYS = {'name', 'tasks', 'model_name', 'trainer_checkpoint_monitor', 'trainer_checkpoint_mode',
-                            'wandb_group'}
+                            'wandb_group', 'latents_source', 'bin_values'}
 
 
 def _read(path):
@@ -32,7 +33,7 @@ def raw(tmp_path):
 
 def test_experiment_configs_exist():
     names = {os.path.splitext(os.path.basename(p))[0] for p in EXPERIMENT_CONFIGS}
-    assert {'baseline_semseg', 'baseline_depth', 'joint', 'branched', 'adaptive_depth'} <= names
+    assert {'baseline_semseg', 'baseline_depth', 'joint', 'branched', 'adaptive_depth', 'adaptive_depth_handout'} <= names
 
 
 @pytest.mark.parametrize('path', [REFERENCE_CONFIG] + EXPERIMENT_CONFIGS, ids=os.path.basename)
@@ -196,3 +197,35 @@ def test_checkpoint_mode_must_match_the_monitor_direction(raw):
     # a metric whose direction is not known (not one of loss_*/metrics_*) is not checked
     build_config(raw, parse_overrides([
         'experiment.tasks=[semseg]', 'trainer.checkpoint_monitor=trainer/LR', 'trainer.checkpoint_mode=min']))
+
+
+@pytest.mark.parametrize('value', [0, -1, True, 2.5, 'five'])
+def test_checkpoint_every_n_epochs_rejects_bad_values(raw, value):
+    raw['trainer']['checkpoint_every_n_epochs'] = value
+    with pytest.raises((ValueError, TypeError)):
+        build_config(raw)
+
+
+@pytest.mark.parametrize('key, value', [('latents_source', 'encoder'), ('bin_values', 'centers'),
+                                        ('positional_embedding', 'yes')])
+def test_adaptive_variant_keys_are_validated(raw, key, value):
+    raw['model'][key] = value
+    with pytest.raises((ValueError, TypeError)):
+        build_config(raw)
+
+
+def test_run_config_of_older_runs_gets_the_first_round_values(raw):
+    for section, key in KEYS_ADDED_LATER:
+        del raw[section][key]
+    with pytest.raises(KeyError):
+        build_config(copy.deepcopy(raw))  # experiment files must still contain every key
+    cfg = build_run_config(raw)
+    assert (cfg.latents_source, cfg.bin_values, cfg.positional_embedding) == ('decoder', 'widths', True)
+    assert cfg.trainer_checkpoint_every_n_epochs is None
+
+
+def test_run_config_keeps_the_values_written_in_the_file(raw):
+    raw['model']['latents_source'] = 'bottleneck'
+    raw['trainer']['checkpoint_every_n_epochs'] = 5
+    cfg = build_run_config(raw)
+    assert cfg.latents_source == 'bottleneck' and cfg.trainer_checkpoint_every_n_epochs == 5

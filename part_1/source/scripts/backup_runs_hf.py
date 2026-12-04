@@ -10,7 +10,8 @@ import argparse
 import os
 import sys
 
-from source.utils.run_backup import backup_files, best_checkpoints, find_runs, marker_path, require_absolute
+from source.utils.run_backup import (backup_files, best_checkpoints, find_runs, latest_checkpoints, marker_path,
+                                     require_absolute)
 
 REPO_TYPE = 'dataset'
 
@@ -51,9 +52,11 @@ def main(argv=None, api=None):
             continue
         files = backup_files(run)
         checkpoints = best_checkpoints(files)
+        latest = latest_checkpoints(files)
         print(f'{"would upload" if args.dry_run else "uploading"}: {run.name} (job {run.job_id}): '
               f'{len(files)} files, {_size(files) / 1e6:.1f} MB, best checkpoint: '
-              f'{", ".join(p.rsplit("/", 1)[1] for p in checkpoints) or "none (warning)"}')
+              f'{", ".join(p.rsplit("/", 1)[1] for p in checkpoints) or "none (warning)"}'
+              + (f', latest: {", ".join(p.rsplit("/", 1)[1] for p in latest)}' if latest else ''))
         if args.dry_run:
             continue
         operations = [CommitOperationAdd(path_in_repo=repo_path, path_or_fileobj=path) for path, repo_path in files]

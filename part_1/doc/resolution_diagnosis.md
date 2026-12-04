@@ -25,14 +25,18 @@ convolutional model (`baseline_depth`), means the adaptive model depends on inpu
 ```bash
 RUN=/scratch.hpc/marco.zocco2/industry/runs/<run>
 sbatch /scratch.hpc/marco.zocco2/AI_in_industry/part_1/cluster/diagnose_resolution.sbatch \
-    "$RUN" "$RUN"/checkpoints/best-epochNN.ckpt
+    "$RUN" "$RUN"/checkpoints/<checkpoint>
 ```
 
-Optional arguments: `--modes full tiled full_areapool` (default: every mode the model supports), `--tile N`,
-`--stride N`. The job refuses a run directory outside `industry/runs`, a checkpoint other than
-`<run>/checkpoints/best-epochNN.ckpt`, and uncommitted changes in the repo. It only reads the run directory.
+`<checkpoint>`: `best-epochNN.ckpt` (best by the training monitor, full-frame validation), `last-epochNN.ckpt` (latest
+epoch, kept when `trainer.save_last_checkpoint` is true) or `epochNN.ckpt` (every N epochs, kept when
+`trainer.checkpoint_every_n_epochs` is set). The epoch is read from the file name.
 
-Output: `industry/diagnostics/<run>_<checkpoint>_<time>.json` (an existing file is never overwritten) with, per mode,
+Optional arguments: `--modes full tiled full_areapool` (default: every mode the model supports), `--tile N`,
+`--stride N`. The job refuses a run directory outside `industry/runs`, any other checkpoint file, and uncommitted
+changes in the repo. It only reads the run directory.
+
+Output: `industry/diagnostics/<run>_<checkpoint>_<time>_job<id>.json` (an existing file is never overwritten) with, per mode,
 all depth metrics, the number of images, the time, and the difference to the metrics logged at the checkpoint epoch
 (`minus_logged`); plus the tile settings and the commit, host and device of the diagnosis. Job log:
 `industry/logs/ai_in_industry_diagnose_<job>.log`; one line per mode is printed there as well.

@@ -1,3 +1,5 @@
+import math
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -18,17 +20,30 @@ class ModelAdaptiveDepth(torch.nn.Module):
 
     Besides ``depth`` the forward returns ``bin_centers`` (B, num_bins), used by ``compute_aux_losses``
     (chamfer loss between bin centers and ground-truth depths, as in AdaBins).
+
+    Options (config keys of the ``model`` section):
+    - ``latents_source``: ``decoder`` takes the latents from the 1/4-resolution decoder features (the queries);
+      ``bottleneck`` takes them from the encoder output (stride 16) and projects them to the query channels with a
+      linear layer, as the course handout describes.
+    - ``bin_values``: ``widths`` as above (AdaBins paper); ``projection`` projects each latent to a positive scalar,
+      its depth value (softplus + MIN_DEPTH, starting at about INIT_BIN_DEPTH), as the course handout describes.
+    - ``positional_embedding``: add a learnable embedding to the latents in the transformer blocks.
+    The defaults of the first round are ``decoder``, ``widths``, ``positional_embedding: true``.
     """
 
     MIN_DEPTH = 0.1
     MAX_DEPTH = 300.0
     AUX_MAX_PIXELS = 4096  # ground-truth pixels sampled per image for the chamfer loss
+    INIT_BIN_DEPTH = 27.0  # initial depth value of every bin with bin_values=projection: mean valid training depth
 
     def __init__(self, cfg, outputs_desc):
         super().__init__()
         self.outputs_desc = outputs_desc
         assert list(outputs_desc) == ['depth'] and outputs_desc['depth'] == 1, 'adaptive_depth predicts depth only'
         self.num_bins = cfg.num_bins
+        self.latents_source = cfg.latents_source
+        self.bin_values = cfg.bin_values
+        assert self.latents_source in ('decoder', 'bottleneck') and self.bin_values in ('widths', 'projection')
         dim = 256
 
         self.encoder = Encoder(
@@ -45,14 +60,23 @@ class ModelAdaptiveDepth(torch.nn.Module):
         self.conv3x3 = nn.Conv2d(dim, dim, kernel_size=3, stride=1, padding=1)
 
         self.latents_extractor = LatentsExtractor(cfg.num_bins)
+        if self.latents_source == 'bottleneck':
+            self.latents_proj = nn.Linear(ch_out_encoder_bottleneck, dim)
         # learnable positional embedding: gives each latent an identity (bins are ordered)
-        self.pos_embed = nn.Parameter(torch.randn(1, cfg.num_bins, dim) * 0.02)
+        self.pos_embed = nn.Parameter(torch.randn(1, cfg.num_bins, dim) * 0.02) if cfg.positional_embedding else None
         self.transformer = nn.ModuleList([
             TransformerBlock(dim, num_heads=cfg.num_heads, expansion=cfg.expansion)
             for _ in range(cfg.num_transformer_layers)
         ])
         self.latents_norm = nn.LayerNorm(dim)
-        self.width_head = nn.Sequential(nn.Linear(dim, dim), nn.GELU(), nn.Linear(dim, 1))
+        head = nn.Sequential(nn.Linear(dim, dim), nn.GELU(), nn.Linear(dim, 1))
+        if self.bin_values == 'widths':
+            self.width_head = head
+        else:
+            with torch.no_grad():
+                # softplus(b) + MIN_DEPTH = INIT_BIN_DEPTH for a zero input
+                head[-1].bias.fill_(math.log(math.expm1(self.INIT_BIN_DEPTH - self.MIN_DEPTH)))
+            self.value_head = head
 
     def forward(self, x):
         B, _, H, W = x.shape
@@ -65,18 +89,25 @@ class ModelAdaptiveDepth(torch.nn.Module):
         queries = self.conv3x3(features_4x)  # B C h w
 
         # 1. adaptive latents: extracted from the image itself
-        latents = self.latents_extractor(queries)  # B N C
+        if self.latents_source == 'decoder':
+            latents = self.latents_extractor(queries)  # B N C
+        else:
+            latents = self.latents_proj(self.latents_extractor(features_lowest))  # B N C
         # 2. self-attention among latents
-        pos_embed = self.pos_embed.expand(B, -1, -1)
+        pos_embed = self.pos_embed.expand(B, -1, -1) if self.pos_embed is not None else None
         for block in self.transformer:
             latents = block(latents, pos_embed)
         latents = self.latents_norm(latents)
 
-        # 3. latent -> bin width -> bin centers within [MIN_DEPTH, MAX_DEPTH]
-        widths = F.softmax(self.width_head(latents).squeeze(-1), dim=1)  # B N, sums to 1
-        widths = (self.MAX_DEPTH - self.MIN_DEPTH) * widths
-        edges = self.MIN_DEPTH + torch.cumsum(widths, dim=1)
-        bin_centers = edges - 0.5 * widths  # B N
+        # 3. latent -> depth value of its bin
+        if self.bin_values == 'widths':
+            # bin width -> bin centers within [MIN_DEPTH, MAX_DEPTH]
+            widths = F.softmax(self.width_head(latents).squeeze(-1), dim=1)  # B N, sums to 1
+            widths = (self.MAX_DEPTH - self.MIN_DEPTH) * widths
+            edges = self.MIN_DEPTH + torch.cumsum(widths, dim=1)
+            bin_centers = edges - 0.5 * widths  # B N
+        else:
+            bin_centers = F.softplus(self.value_head(latents).squeeze(-1)) + self.MIN_DEPTH  # B N, unordered
 
         # 4. per-pixel probabilities over bins and expected depth
         similarity = torch.einsum("bcij,bnc->bnij", queries, latents) / queries.shape[1] ** 0.5

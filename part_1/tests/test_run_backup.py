@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from source.scripts import backup_runs_hf
-from source.utils.run_backup import backup_files, best_checkpoints, find_runs, marker_path
+from source.utils.run_backup import backup_files, best_checkpoints, find_runs, latest_checkpoints, marker_path
 
 
 def write(path, text='x'):
@@ -111,6 +111,25 @@ def test_backup_files_keeps_only_the_best_checkpoint(tree):
     assert best_checkpoints(files) == ['runs/a/checkpoints/best-epoch49.ckpt']
 
 
+def test_backup_files_adds_the_latest_checkpoint_when_it_is_another_epoch(tree):
+    runs, logs = tree
+    run = make_run(runs, 'a')                           # best-epoch49.ckpt, last.ckpt
+    write(run / 'checkpoints' / 'last-epoch49.ckpt')    # same epoch as the best: same weights, left out
+    write(run / 'checkpoints' / 'epoch04.ckpt')         # periodic: left out
+    job_log(logs, 1, run)
+    (finished,), _ = find_runs(str(runs), str(logs))
+    files = backup_files(finished)
+    assert [r for _, r in files if r.endswith('.ckpt')] == ['runs/a/checkpoints/best-epoch49.ckpt']
+    assert latest_checkpoints(files) == []
+
+    (run / 'checkpoints' / 'best-epoch49.ckpt').rename(run / 'checkpoints' / 'best-epoch07.ckpt')
+    files = backup_files(finished)
+    assert sorted(r for _, r in files if r.endswith('.ckpt')) == ['runs/a/checkpoints/best-epoch07.ckpt',
+                                                                 'runs/a/checkpoints/last-epoch49.ckpt']
+    assert best_checkpoints(files) == ['runs/a/checkpoints/best-epoch07.ckpt']
+    assert latest_checkpoints(files) == ['runs/a/checkpoints/last-epoch49.ckpt']
+
+
 def test_backup_files_keeps_nested_folders_named_like_excluded_ones(tree):
     runs, logs = tree
     run = make_run(runs, 'a')
@@ -187,6 +206,18 @@ def test_dry_run_warns_when_a_run_has_no_best_checkpoint(two_runs, capsys):
     (two_runs[0] / 'branched_seed42_b' / 'checkpoints' / 'best-epoch49.ckpt').unlink()
     assert run_script(two_runs, FakeApi(), '--dry-run') == 0
     assert 'best checkpoint: none (warning)' in capsys.readouterr().out
+
+
+def test_upload_names_the_latest_checkpoint(two_runs, capsys):
+    ckpt = two_runs[0] / 'joint_seed42_a' / 'checkpoints'
+    (ckpt / 'best-epoch49.ckpt').rename(ckpt / 'best-epoch07.ckpt')
+    write(ckpt / 'last-epoch49.ckpt')
+    api = FakeApi()
+    assert run_script(two_runs, api) == 0
+    paths = [c for c in api.commits if c[2] == 'Backup joint_seed42_a (job 1)'][0][1]
+    assert {'runs/joint_seed42_a/checkpoints/best-epoch07.ckpt', 'runs/joint_seed42_a/checkpoints/last-epoch49.ckpt'} \
+        <= set(paths)
+    assert 'best checkpoint: best-epoch07.ckpt, latest: last-epoch49.ckpt' in capsys.readouterr().out
 
 
 def test_refuses_public_repo(two_runs, capsys):

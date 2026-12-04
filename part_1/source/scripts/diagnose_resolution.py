@@ -20,7 +20,7 @@ import torch
 import yaml
 
 from source.experiments import ExperimentMultiTask
-from source.utils.config import build_config, check_absolute_path
+from source.utils.config import build_run_config, check_absolute_path
 from source.utils import resolution_diagnosis as rd
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -63,7 +63,7 @@ def main(argv=None):
         raise FileNotFoundError(f'output folder missing: {os.path.dirname(out)}')
 
     with open(os.path.join(run_dir, 'config.yaml')) as f:
-        cfg = build_config(yaml.safe_load(f))
+        cfg = build_run_config(yaml.safe_load(f))  # runs made before later schema keys load too
     if 'depth' not in cfg.tasks:
         raise ValueError(f'the run has no depth task: {cfg.tasks}')
     cfg.run_dir = run_dir

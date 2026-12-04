@@ -10,8 +10,9 @@ One commit per finished run, under `runs/<run name>/`:
 
 - everything in the run directory (`config.yaml`, `run_info.json`, `final_metrics.json`, `csv/`, `wandb/`), except
   `predictions/` (test prediction PNGs);
-- of `checkpoints/`, only the best checkpoint `best-epochNN.ckpt` (needed for the test evaluation); `last.ckpt` only
-  serves to resume an interrupted run and is left out;
+- of `checkpoints/`, the best checkpoint `best-epochNN.ckpt` (needed for the test evaluation) and, when it is another
+  epoch, the latest one `last-epochNN.ckpt` (final weights); `last.ckpt` (written by runs before the checkpoint
+  change: a copy of the best checkpoint) and the periodic `epochNN.ckpt` are left out;
 - the job logs `ai_in_industry_train_<job>.log` and `.err`, under `runs/<run name>/job/`.
 
 A run is finished when its job log (`train.sbatch`) names the run directory and ends with `done:`, printed only after

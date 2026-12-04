@@ -26,6 +26,9 @@ model:
   num_heads: 8
   expansion: 2
   num_transformer_layers: 2
+  latents_source: decoder
+  bin_values: widths
+  positional_embedding: true
 optimization:
   num_epochs: 50
   batch_size: 64
@@ -60,6 +63,7 @@ trainer:
   checkpoint_monitor: metrics_task_depth/si_log_rmse
   checkpoint_mode: min
   save_last_checkpoint: true
+  checkpoint_every_n_epochs: null
   test_after_fit: true
 wandb:
   mode: offline

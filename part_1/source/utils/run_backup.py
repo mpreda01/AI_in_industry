@@ -13,8 +13,9 @@ JOB_LOG_RE = re.compile(r'^ai_in_industry_train_(\d+)\.log$')
 RUN_DIR_RE = re.compile(r'^Run directory: (.+)$', re.MULTILINE)
 DONE_RE = re.compile(r'^done: ', re.MULTILINE)
 EXCLUDED_DIRS = ('predictions',)  # top-level folders of a run directory left out of the backup
-CHECKPOINT_DIR = 'checkpoints'    # top-level folder; only the best checkpoint is backed up (last.ckpt is for resuming)
-BEST_CHECKPOINT_RE = re.compile(r'^best-.*\.ckpt$')
+CHECKPOINT_DIR = 'checkpoints'    # top-level folder: the best checkpoint and, if it is another epoch, the latest one
+BEST_CHECKPOINT_RE = re.compile(r'^best-epoch(\d+)\.ckpt$')
+LATEST_CHECKPOINT_RE = re.compile(r'^last-epoch(\d+)\.ckpt$')
 CHECKPOINT_SUFFIX = '.ckpt'
 REPO_RUNS = 'runs'  # folder of the backup repo that holds one folder per run
 
@@ -79,11 +80,24 @@ def find_runs(runs_dir, logs_dir):
     return [finished[n] for n in sorted(finished)], skipped
 
 
+def _kept_checkpoints(checkpoint_dir):
+    """Names in checkpoints/ to back up: best-epochNN.ckpt, and last-epochNN.ckpt when its epoch differs from every
+    best epoch (otherwise it holds the same weights). last.ckpt and the periodic epochNN.ckpt are left out."""
+    names = os.listdir(checkpoint_dir) if os.path.isdir(checkpoint_dir) else []
+    best_epochs = {int(m.group(1)) for m in map(BEST_CHECKPOINT_RE.match, names) if m}
+    kept = {n for n in names if BEST_CHECKPOINT_RE.match(n)}
+    kept |= {n for n in names if LATEST_CHECKPOINT_RE.match(n)
+             and int(LATEST_CHECKPOINT_RE.match(n).group(1)) not in best_epochs}
+    return kept
+
+
 def backup_files(run):
     """Return [(local path, path in the repo)] for one finished run: every regular file of the run directory except
-    the top-level EXCLUDED_DIRS, with only the best checkpoint (checkpoints/best-*.ckpt) and no other checkpoint file,
-    plus the job logs under <run>/job/. Symbolic links are skipped (W&B links latest-run and debug logs to files that
-    are inside the run directory anyway)."""
+    the top-level EXCLUDED_DIRS, with only the best checkpoint (checkpoints/best-epochNN.ckpt) and, if it is another
+    epoch, the latest one (checkpoints/last-epochNN.ckpt), and no other checkpoint file, plus the job logs under
+    <run>/job/. Symbolic links are skipped (W&B links latest-run and debug logs to files that are inside the run
+    directory anyway)."""
+    kept = _kept_checkpoints(os.path.join(run.run_dir, CHECKPOINT_DIR))
     files = []
     for root, dirs, names in os.walk(run.run_dir):
         rel_root = os.path.relpath(root, run.run_dir)
@@ -94,7 +108,7 @@ def backup_files(run):
             if os.path.islink(path):
                 continue
             if rel_root == CHECKPOINT_DIR:
-                if not BEST_CHECKPOINT_RE.match(name):
+                if name not in kept:
                     continue
             elif name.endswith(CHECKPOINT_SUFFIX):
                 continue
@@ -107,7 +121,12 @@ def backup_files(run):
 
 def best_checkpoints(files):
     """Repo paths of the best checkpoints in a backup_files list (one per run with save_top_k=1)."""
-    return [repo_path for _, repo_path in files if f'/{CHECKPOINT_DIR}/' in repo_path]
+    return [r for _, r in files if f'/{CHECKPOINT_DIR}/' in r and BEST_CHECKPOINT_RE.match(r.rsplit('/', 1)[1])]
+
+
+def latest_checkpoints(files):
+    """Repo paths of the latest-epoch checkpoints in a backup_files list (present only when not the best epoch)."""
+    return [r for _, r in files if f'/{CHECKPOINT_DIR}/' in r and LATEST_CHECKPOINT_RE.match(r.rsplit('/', 1)[1])]
 
 
 def marker_path(run):
