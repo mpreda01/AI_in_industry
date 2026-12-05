@@ -43,9 +43,9 @@ There is one experiment class for all cases. What changes between experiments is
 | 2. Branched (shared encoder, per-task ASPP + decoder) | `[semseg, depth]` | `deeplabv3p_multitask` |
 | 3. Depth as classification with adaptive bins | `[depth]` | `adaptive_depth` (bin logic implemented) |
 
-`adaptive_depth` has two variants, selected by `model.latents_source` and `model.bin_values`: `decoder` + `widths`
-(first-round implementation, AdaBins paper form; `configs/adaptive_depth.yaml`) and `bottleneck` + `projection` (as
-specified in the course handout; `configs/adaptive_depth_handout.yaml`).
+`adaptive_depth` has two variants, selected by `model.latents_source` and `model.bin_values`: A, `decoder` + `widths`
+(first-round implementation, AdaBins paper form; `configs/adaptive_depth.yaml`), and B, `bottleneck` + `projection`
+(bins from the encoder output, each bin projected to a scalar depth; `configs/adaptive_depth_handout.yaml`).
 
 Unsupported combinations are rejected at start-up (e.g. `adaptive_depth` with `[semseg, depth]`).
 

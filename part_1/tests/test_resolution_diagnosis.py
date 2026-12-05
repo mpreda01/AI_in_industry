@@ -72,8 +72,8 @@ def test_tiled_prediction_equals_full_for_a_pixelwise_model(tiles_per_forward):
     torch.manual_seed(0)
     net = PixelwiseNet()
     rgb = torch.randn(2, 3, 48, 80)
-    full = rd.predict_full(net, rgb)
-    tiled = rd.predict_tiled(net, rgb, tile=32, stride=12, tiles_per_forward=tiles_per_forward)
+    full = rd.predict_full(net, rgb)['depth']
+    tiled = rd.predict_tiled(net, rgb, tile=32, stride=12, tiles_per_forward=tiles_per_forward)['depth']
     assert tiled.shape == full.shape
     torch.testing.assert_close(tiled, full)
 
@@ -81,12 +81,56 @@ def test_tiled_prediction_equals_full_for_a_pixelwise_model(tiles_per_forward):
 def test_tiled_prediction_averages_overlapping_tiles():
     torch.manual_seed(0)
     rgb = torch.randn(2, 3, 8, 12)
-    tiled = rd.predict_tiled(TileMeanNet(), rgb, tile=8, stride=2)  # x starts 0, 2, 4
+    tiled = rd.predict_tiled(TileMeanNet(), rgb, tile=8, stride=2)['depth']  # x starts 0, 2, 4
     means = [rgb[:, :, :, x:x + 8].mean(dim=(1, 2, 3)) for x in (0, 2, 4)]
     torch.testing.assert_close(tiled[:, 0, 3, 1], means[0])                       # only the first tile
     torch.testing.assert_close(tiled[:, 0, 3, 3], (means[0] + means[1]) / 2)      # first two tiles
     torch.testing.assert_close(tiled[:, 0, 3, 5], sum(means) / 3)                 # all three
     torch.testing.assert_close(tiled[:, 0, 3, 11], means[2])                      # only the last
+
+
+class PixelwiseTwoTaskNet(torch.nn.Module):
+    """Depth and 5-class segmentation logits that depend only on the pixel itself."""
+
+    def __init__(self):
+        super().__init__()
+        self.depth = torch.nn.Conv2d(3, 1, 1)
+        self.semseg = torch.nn.Conv2d(3, 5, 1)
+
+    def forward(self, x):
+        return {'depth': self.depth(x).abs() + 1, 'semseg': [self.semseg(x) * 0, self.semseg(x)]}
+
+
+@pytest.mark.parametrize('tiles_per_forward', [1, 7, 64])
+def test_tiled_segmentation_logits_equal_full_for_a_pixelwise_model(tiles_per_forward):
+    torch.manual_seed(0)
+    net = PixelwiseTwoTaskNet()
+    rgb = torch.randn(2, 3, 48, 80)
+    full = rd.predict_full(net, rgb, ('depth', 'semseg'))
+    tiled = rd.predict_tiled(net, rgb, 32, 12, ('depth', 'semseg'), tiles_per_forward=tiles_per_forward)
+    assert tiled['semseg'].shape == (2, 5, 48, 80) and tiled['depth'].shape == (2, 1, 48, 80)
+    for task in ('depth', 'semseg'):
+        torch.testing.assert_close(tiled[task], full[task])
+
+
+def test_tiled_segmentation_averages_logits_where_tiles_overlap():
+    class TileMeanLogits(torch.nn.Module):
+        def forward(self, x):
+            m = x.mean(dim=(1, 2, 3), keepdim=True)
+            return {'semseg': torch.cat([m, -m], dim=1).expand(-1, 2, *x.shape[2:]) + 0}
+    torch.manual_seed(0)
+    rgb = torch.randn(1, 3, 8, 12)
+    tiled = rd.predict_tiled(TileMeanLogits(), rgb, 8, 2, ('semseg',))['semseg']  # x starts 0, 2, 4
+    means = [rgb[:, :, :, x:x + 8].mean() for x in (0, 2, 4)]
+    torch.testing.assert_close(tiled[0, 0, 3, 3], (means[0] + means[1]) / 2)
+    torch.testing.assert_close(tiled[0, 1, 3, 5], -sum(means) / 3)
+
+
+def test_evaluate_rejects_bad_task_settings():
+    for tasks, mode in ((('semseg',), 'full_areapool'), (('depth', 'semseg'), 'full_areapool'), (('normals',), 'full'),
+                        ((), 'full')):
+        with pytest.raises(ValueError):
+            rd.evaluate(PixelwiseTwoTaskNet(), [], {}, tasks, mode, 4, 2, 'cpu')
 
 
 def test_final_depth_takes_the_last_deep_supervision_output():
@@ -267,11 +311,15 @@ def test_diagnosis_refusals(tiny_dataset, tmp_path, cpu_only):
     assert not os.path.exists(out)
 
     semseg_dir = tiny_run(tiny_dataset, tmp_path, 'baseline_semseg.yaml', 'optimization.num_epochs=1')
-    with pytest.raises(ValueError, match='no depth task'):
-        diagnose(['--run-dir', semseg_dir, '--checkpoint', best_checkpoint(semseg_dir), '--out', out])
+    with pytest.raises(ValueError, match='not in the run'):
+        diagnose(['--run-dir', semseg_dir, '--checkpoint', best_checkpoint(semseg_dir), '--out', out,
+                  '--tasks', 'depth'])
+    with pytest.raises(ValueError, match='not supported'):
+        diagnose(['--run-dir', run_dir, '--checkpoint', checkpoint, '--out', out, '--tasks', 'depth',
+                  '--modes', 'full_areapool'])
 
 
-def test_diagnosis_of_a_handout_run_on_latest_and_periodic_checkpoints(tiny_dataset, tmp_path, cpu_only):
+def test_diagnosis_of_variant_b_on_latest_and_periodic_checkpoints(tiny_dataset, tmp_path, cpu_only):
     run_dir = tiny_run(tiny_dataset, tmp_path, 'adaptive_depth_handout.yaml', 'model.num_transformer_layers=1',
                        'trainer.checkpoint_every_n_epochs=1')
     ckpt = os.path.join(run_dir, 'checkpoints')
@@ -306,3 +354,41 @@ def test_diagnosis_of_a_run_made_before_the_later_config_keys(tiny_dataset, tmp_
         result = json.load(f)
     for metric, diff in result['modes']['full']['minus_logged'].items():
         assert abs(diff) < 1e-4 * max(1.0, abs(result['logged_at_checkpoint_epoch'][metric])), metric
+
+
+def assert_reproduces_logged(minus_logged, logged):
+    assert minus_logged and set(minus_logged) == set(logged)  # every logged metric compared (class names with '_')
+    for metric, diff in minus_logged.items():
+        assert abs(diff) < 1e-4 * max(1.0, abs(logged[metric])), metric
+
+
+def test_diagnosis_of_a_segmentation_run(tiny_dataset, tmp_path, cpu_only):
+    run_dir = tiny_run(tiny_dataset, tmp_path, 'baseline_semseg.yaml')
+    out = str(tmp_path / 'semseg.json')
+    diagnose(['--run-dir', run_dir, '--checkpoint', best_checkpoint(run_dir), '--out', out])
+    with open(out) as f:
+        result = json.load(f)
+    assert result['tasks'] == ['semseg'] and list(result['modes']) == ['full', 'tiled']
+    assert 'logged_at_checkpoint_epoch' not in result
+    for mode in result['modes'].values():
+        assert 'metrics' not in mode and 'mean_iou' in mode['semseg_metrics']
+    assert_reproduces_logged(result['modes']['full']['semseg_minus_logged'], result['semseg_logged_at_checkpoint_epoch'])
+
+
+@pytest.mark.parametrize('config', ['joint.yaml', 'branched.yaml'])
+def test_diagnosis_of_a_two_task_run_measures_both_tasks(tiny_dataset, tmp_path, cpu_only, config):
+    run_dir = tiny_run(tiny_dataset, tmp_path, config)
+    out = str(tmp_path / 'joint.json')
+    diagnose(['--run-dir', run_dir, '--checkpoint', best_checkpoint(run_dir), '--out', out])
+    with open(out) as f:
+        result = json.load(f)
+    assert result['tasks'] == ['depth', 'semseg'] and list(result['modes']) == ['full', 'tiled']
+    full = result['modes']['full']
+    assert_reproduces_logged(full['minus_logged'], result['logged_at_checkpoint_epoch'])
+    assert_reproduces_logged(full['semseg_minus_logged'], result['semseg_logged_at_checkpoint_epoch'])
+    assert 'si_log_rmse' in result['modes']['tiled']['metrics'] and 'mean_iou' in result['modes']['tiled']['semseg_metrics']
+    only_depth = str(tmp_path / 'depth.json')
+    diagnose(['--run-dir', run_dir, '--checkpoint', best_checkpoint(run_dir), '--out', only_depth, '--tasks', 'depth'])
+    with open(only_depth) as f:
+        result = json.load(f)
+    assert result['tasks'] == ['depth'] and 'semseg_metrics' not in result['modes']['tiled']

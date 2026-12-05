@@ -53,9 +53,9 @@ model:
   num_heads: 8                  # attention heads of the transformer blocks
   expansion: 2                  # MLP expansion in the transformer blocks
   num_transformer_layers: 2
-  latents_source: decoder       # decoder: 1/4-resolution decoder features | bottleneck: encoder output (course handout)
+  latents_source: decoder       # decoder: 1/4-resolution decoder features | bottleneck: encoder output
   bin_values: widths            # widths: softmax widths over the depth range, cumulative sum (AdaBins paper)
-                                # projection: each bin projected to a positive scalar depth (course handout)
+                                # projection: each bin projected to a positive scalar depth
   positional_embedding: true    # learnable embedding added to the bins in the transformer blocks
 
 # --- Optimization -----------------------------------------------------------------------------

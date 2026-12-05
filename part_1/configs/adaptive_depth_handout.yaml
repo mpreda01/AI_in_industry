@@ -1,5 +1,5 @@
-# adaptive_depth_handout: adaptive bins as specified in the course handout (Problem 4): bins initialised from the
-# bottleneck features, each bin's depth value obtained by projecting it to a scalar. Every other key equals
+# adaptive_depth_handout (variant B of the adaptive-bins model): bins initialised from the bottleneck features, each
+# bin's depth value obtained by projecting it to a scalar. Every other key equals
 # configs/adaptive_depth.yaml (first-round implementation: bins from the decoder features, AdaBins width form).
 # Every key is required; each key is documented in config.yaml and doc/training_system.md section 3.
 # Paths are absolute. Run from part_1/:

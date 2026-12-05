@@ -31,10 +31,10 @@ exec > >(tee -a "$LOG") 2>&1
 
 echo "date: $(date -Is)  host: $(hostname)"
 echo "repo commit: $(git -C "$AII_REPO" rev-parse HEAD)"
-echo "backup repo: $AII_HF_REPO  runs: $AII_RUNS  logs: $AII_LOGS  ${1:-}"
+echo "backup repo: $AII_HF_REPO  runs: $AII_RUNS  logs: $AII_LOGS  diagnostics: $AII_DIAGNOSTICS  ${1:-}"
 
 cd "$AII_PART1"
 "$AII_VENV_HF/bin/python" -m source.scripts.backup_runs_hf --runs-dir "$AII_RUNS" --logs-dir "$AII_LOGS" \
-    --repo "$AII_HF_REPO" "$@"
+    --diagnostics-dir "$AII_DIAGNOSTICS" --repo "$AII_HF_REPO" "$@"
 echo "log: $LOG"
 echo "done: $(date -Is)"

@@ -1,13 +1,15 @@
 """
-Input-resolution diagnosis of a trained depth model (step 5 of the ablation plan).
+Input-resolution diagnosis of a trained model (step 5 of the ablation plan): depth and semantic segmentation.
 
 The adaptive-bins model resizes its 1/4-resolution decoder features to a fixed sqrt(num_bins) x sqrt(num_bins) grid
 (LatentsExtractor, bilinear, no antialiasing). On 256x256 training crops each grid cell summarizes a 4x4 area of
 features; on full validation frames it samples a few points of a much larger, non-square area. The depth metrics of
-one checkpoint are measured on the validation split in three modes:
+one checkpoint are measured on the validation split in three modes (and the segmentation metrics of models
+with a segmentation output, in the first two):
 
 * ``full``: full frames, as in validation during training (must reproduce the logged metrics);
-* ``tiled``: overlapping square tiles of the training-crop size, predicted separately and averaged where they overlap;
+* ``tiled``: overlapping square tiles of the training-crop size, predicted separately; depth values and segmentation
+  logits are averaged where tiles overlap, then the class is the arg max;
 * ``full_areapool``: full frames with the latent grid area-averaged (adaptive average pooling) instead of bilinearly
   sampled; inference only, the weights are unchanged. Only for models with a LatentsExtractor.
 """
@@ -23,8 +25,9 @@ import torch.nn.functional as F
 from source.models.model_parts import LatentsExtractor
 
 MODES = ('full', 'tiled', 'full_areapool')
+TASKS = ('depth', 'semseg')
 CHECKPOINT_RE = re.compile(r'^(?:best-epoch|last-epoch|epoch)(\d+)\.ckpt$')  # best, latest, periodic
-LOGGED_PREFIX = 'metrics_task_depth/'
+LOGGED_PREFIX = {'depth': 'metrics_task_depth/', 'semseg': 'metrics_task_semseg/'}
 
 
 def tile_starts(length, tile, stride):
@@ -40,29 +43,42 @@ def tile_starts(length, tile, stride):
     return starts
 
 
+def final_output(outputs, task):
+    """Final prediction of one task from a model output dict (the last one under deep supervision): depth
+    (B, 1, H, W) or segmentation logits (B, C, H, W)."""
+    out = outputs[task]
+    return out[-1] if isinstance(out, list) else out
+
+
 def final_depth(outputs):
-    """Final depth prediction (B, 1, H, W) of a model output dict (the last one under deep supervision)."""
-    depth = outputs['depth']
-    return depth[-1] if isinstance(depth, list) else depth
+    return final_output(outputs, 'depth')
 
 
-def predict_full(net, rgb):
-    return final_depth(net(rgb))
+def predict_full(net, rgb, tasks=('depth',)):
+    """{task: final prediction} of the full input."""
+    outputs = net(rgb)
+    return {task: final_output(outputs, task) for task in tasks}
 
 
-def predict_tiled(net, rgb, tile, stride, tiles_per_forward=64):
-    """Predict each tile separately and average the predictions where tiles overlap."""
+def predict_tiled(net, rgb, tile, stride, tasks=('depth',), tiles_per_forward=64):
+    """{task: prediction} with each tile predicted separately; predictions (depth values, segmentation logits) are
+    averaged where tiles overlap."""
     b, _, h, w = rgb.shape
     coords = [(y, x) for y in tile_starts(h, tile, stride) for x in tile_starts(w, tile, stride)]
     crops = torch.cat([rgb[:, :, y:y + tile, x:x + tile] for y, x in coords])  # tile-major: (len(coords) * b, ...)
-    preds = torch.cat([predict_full(net, crops[i:i + tiles_per_forward])
-                       for i in range(0, crops.shape[0], tiles_per_forward)])
-    out = rgb.new_zeros((b, 1, h, w))
+    chunks = [predict_full(net, crops[i:i + tiles_per_forward], tasks)
+              for i in range(0, crops.shape[0], tiles_per_forward)]
     count = rgb.new_zeros((1, 1, h, w))
-    for k, (y, x) in enumerate(coords):
-        out[:, :, y:y + tile, x:x + tile] += preds[k * b:(k + 1) * b]
+    for y, x in coords:
         count[:, :, y:y + tile, x:x + tile] += 1
-    return out / count
+    result = {}
+    for task in tasks:
+        preds = torch.cat([chunk[task] for chunk in chunks])
+        out = rgb.new_zeros((b, preds.shape[1], h, w))
+        for k, (y, x) in enumerate(coords):
+            out[:, :, y:y + tile, x:x + tile] += preds[k * b:(k + 1) * b]
+        result[task] = out / count
+    return result
 
 
 class AreaLatentsExtractor(torch.nn.Module):
@@ -99,11 +115,19 @@ def supported_modes(net):
     return [m for m in MODES if m != 'full_areapool' or has_latents_extractor(net)]
 
 
-def evaluate_depth(net, loader, metrics, mode, tile, stride, device, limit_batches=None):
-    """Depth metrics of ``net`` over ``loader`` in one mode. ``metrics`` is a MetricsDepth (reset here)."""
+def evaluate(net, loader, metrics, tasks, mode, tile, stride, device, limit_batches=None):
+    """Metrics of ``net`` over ``loader`` in one mode, for each task in ``tasks``. ``metrics`` maps a task to its
+    MetricsDepth / MetricsSemseg (reset here). Returns {task: summary, 'num_images', 'images_with_valid_depth' (with
+    depth), 'seconds'}; segmentation summary keys use '_' for spaces, as in the training logs."""
     if mode not in MODES:
         raise ValueError(f'unknown mode {mode}, expected one of {MODES}')
-    metrics.reset()
+    unknown = [t for t in tasks if t not in TASKS]
+    if unknown or not tasks:
+        raise ValueError(f'tasks must be a non-empty subset of {TASKS}, got {tasks}')
+    if mode == 'full_areapool' and tuple(tasks) != ('depth',):
+        raise ValueError('full_areapool measures depth only')
+    for task in tasks:
+        metrics[task].reset()
     num_images = 0
     started = time.time()
     context = area_pooled_latents(net) if mode == 'full_areapool' else contextlib.nullcontext()
@@ -112,16 +136,30 @@ def evaluate_depth(net, loader, metrics, mode, tile, stride, device, limit_batch
             if limit_batches is not None and i >= limit_batches:
                 break
             rgb = batch['rgb'].to(device)
-            target = batch['depth'].to(device).squeeze(1)
             if mode == 'tiled':
-                pred = predict_tiled(net, rgb, tile, stride)
+                pred = predict_tiled(net, rgb, tile, stride, tasks)
             else:
-                pred = predict_full(net, rgb)
-            metrics.update_batch(pred, target)
+                pred = predict_full(net, rgb, tasks)
+            if 'depth' in tasks:
+                metrics['depth'].update_batch(pred['depth'], batch['depth'].to(device).squeeze(1))
+            if 'semseg' in tasks:
+                metrics['semseg'].update_batch(pred['semseg'].argmax(dim=1), batch['semseg'].to(device).squeeze(1))
             num_images += rgb.shape[0]
-    summary = {k: float(v) for k, v in metrics.get_metrics_summary().items()}
-    return {'metrics': summary, 'num_images': num_images, 'images_with_valid_depth': metrics.counter,
-            'seconds': round(time.time() - started, 1)}
+    result = {'num_images': num_images, 'seconds': round(time.time() - started, 1)}
+    if 'depth' in tasks:
+        result['depth'] = {k: float(v) for k, v in metrics['depth'].get_metrics_summary().items()}
+        result['images_with_valid_depth'] = metrics['depth'].counter
+    if 'semseg' in tasks:
+        result['semseg'] = {k.replace(' ', '_'): float(v)
+                            for k, v in metrics['semseg'].get_metrics_summary().items()}
+    return result
+
+
+def evaluate_depth(net, loader, metrics, mode, tile, stride, device, limit_batches=None):
+    """Depth metrics of ``net`` over ``loader`` in one mode. ``metrics`` is a MetricsDepth (reset here)."""
+    res = evaluate(net, loader, {'depth': metrics}, ('depth',), mode, tile, stride, device, limit_batches)
+    return {'metrics': res['depth'], 'num_images': res['num_images'],
+            'images_with_valid_depth': res['images_with_valid_depth'], 'seconds': res['seconds']}
 
 
 def checkpoint_epoch(checkpoint):
@@ -131,8 +169,10 @@ def checkpoint_epoch(checkpoint):
     return int(match.group(1))
 
 
-def logged_depth_metrics(run_dir, epoch):
-    """Depth validation metrics logged at ``epoch`` in <run_dir>/csv/version_0/metrics.csv (name without prefix)."""
+def logged_metrics(run_dir, epoch, task):
+    """Validation metrics of ``task`` logged at ``epoch`` in <run_dir>/csv/version_0/metrics.csv (name without
+    prefix)."""
+    prefix = LOGGED_PREFIX[task]
     path = os.path.join(run_dir, 'csv', 'version_0', 'metrics.csv')
     logged = {}
     with open(path, newline='') as f:
@@ -140,11 +180,15 @@ def logged_depth_metrics(run_dir, epoch):
             if row.get('epoch') in (None, '') or int(float(row['epoch'])) != epoch:
                 continue
             for key, value in row.items():
-                if key.startswith(LOGGED_PREFIX) and value not in (None, ''):
-                    logged[key[len(LOGGED_PREFIX):]] = float(value)
+                if key.startswith(prefix) and value not in (None, ''):
+                    logged[key[len(prefix):]] = float(value)
     if not logged:
-        raise ValueError(f'no depth validation metrics logged at epoch {epoch} in {path}')
+        raise ValueError(f'no {task} validation metrics logged at epoch {epoch} in {path}')
     return logged
+
+
+def logged_depth_metrics(run_dir, epoch):
+    return logged_metrics(run_dir, epoch, 'depth')
 
 
 def compare_to_logged(measured, logged):

@@ -541,7 +541,7 @@ def test_backup_command(fake, args):
     w = str(fake.work)
     repo = source_env(fake.cluster / 'env.sh', fake.home, 'echo "$AII_HF_REPO"').stdout.strip()
     assert recorded == [['-m', 'source.scripts.backup_runs_hf', '--runs-dir', f'{w}/runs', '--logs-dir', f'{w}/logs',
-                         '--repo', repo, *args]]
+                         '--diagnostics-dir', f'{w}/diagnostics', '--repo', repo, *args]]
     assert any(n.startswith('ai_in_industry_backup_') for n in os.listdir(fake.work / 'logs'))
     assert 'repo commit:' in result.stdout and 'hf_test' not in result.stdout + result.stderr
 

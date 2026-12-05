@@ -18,6 +18,8 @@ BEST_CHECKPOINT_RE = re.compile(r'^best-epoch(\d+)\.ckpt$')
 LATEST_CHECKPOINT_RE = re.compile(r'^last-epoch(\d+)\.ckpt$')
 CHECKPOINT_SUFFIX = '.ckpt'
 REPO_RUNS = 'runs'  # folder of the backup repo that holds one folder per run
+REPO_DIAGNOSTICS = 'diagnostics'  # folder of the backup repo with the diagnosis results and their job logs
+DIAGNOSE_LOG_RE = re.compile(r'^ai_in_industry_diagnose_(\d+)\.log$')
 
 
 @dataclass
@@ -133,3 +135,27 @@ def marker_path(run):
     """Path in the repo whose presence means the run is already backed up (its job log, uploaded in the same commit
     as the rest of the run)."""
     return f'{REPO_RUNS}/{run.name}/job/ai_in_industry_train_{run.job_id}.log'
+
+
+def diagnostics_files(diagnostics_dir, logs_dir):
+    """Return [(local path, path in the repo)] of the diagnosis results: every JSON file directly in diagnostics_dir
+    (diagnostics/<name>) and, for every finished diagnosis job (its log has the done: line), the job .log and .err
+    (diagnostics/job/<name>). Logs of unfinished jobs are left for a later backup run."""
+    files = []
+    if os.path.isdir(diagnostics_dir):
+        for name in sorted(os.listdir(diagnostics_dir)):
+            path = os.path.join(diagnostics_dir, name)
+            if name.endswith('.json') and os.path.isfile(path) and not os.path.islink(path):
+                files.append((path, f'{REPO_DIAGNOSTICS}/{name}'))
+    for name in sorted(os.listdir(logs_dir)):
+        if not DIAGNOSE_LOG_RE.match(name):
+            continue
+        log = os.path.join(logs_dir, name)
+        with open(log, errors='replace') as f:
+            if not DONE_RE.search(f.read()):
+                continue
+        files.append((log, f'{REPO_DIAGNOSTICS}/job/{name}'))
+        err = log[:-len('.log')] + '.err'
+        if os.path.isfile(err):
+            files.append((err, f'{REPO_DIAGNOSTICS}/job/{os.path.basename(err)}'))
+    return files

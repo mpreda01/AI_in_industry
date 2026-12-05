@@ -25,7 +25,7 @@ def test_first_round_variant_keeps_its_parameters():
     assert prefixes(ModelAdaptiveDepth(cfg(), {'depth': 1})) == FIRST_ROUND_PREFIXES
 
 
-def test_handout_variant_parameters():
+def test_bottleneck_projection_variant_parameters():
     model = ModelAdaptiveDepth(cfg('bottleneck', 'projection'), {'depth': 1})
     assert prefixes(model) == FIRST_ROUND_PREFIXES - {'width_head'} | {'latents_proj', 'value_head'}
     assert model.latents_proj.in_features == 512 and model.latents_proj.out_features == 256

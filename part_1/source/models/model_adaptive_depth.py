@@ -24,9 +24,9 @@ class ModelAdaptiveDepth(torch.nn.Module):
     Options (config keys of the ``model`` section):
     - ``latents_source``: ``decoder`` takes the latents from the 1/4-resolution decoder features (the queries);
       ``bottleneck`` takes them from the encoder output (stride 16) and projects them to the query channels with a
-      linear layer, as the course handout describes.
+      linear layer.
     - ``bin_values``: ``widths`` as above (AdaBins paper); ``projection`` projects each latent to a positive scalar,
-      its depth value (softplus + MIN_DEPTH, starting at about INIT_BIN_DEPTH), as the course handout describes.
+      its depth value (softplus + MIN_DEPTH, starting at about INIT_BIN_DEPTH).
     - ``positional_embedding``: add a learnable embedding to the latents in the transformer blocks.
     The defaults of the first round are ``decoder``, ``widths``, ``positional_embedding: true``.
     """

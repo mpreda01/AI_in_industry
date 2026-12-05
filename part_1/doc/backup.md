@@ -19,6 +19,10 @@ A run is finished when its job log (`train.sbatch`) names the run directory and 
 training exited without error. Running, failed and cancelled runs are listed as skipped. A run already in the repo
 is not uploaded again; nothing is deleted, in the repo or on scratch.
 
+Diagnosis results (`industry/diagnostics/`, written by `cluster/diagnose_resolution.sbatch`): every JSON file under
+`diagnostics/`, and the `.log` / `.err` of every finished diagnosis job (log ends with `done:`) under
+`diagnostics/job/`; one commit per backup run with the files not yet in the repo.
+
 The repo must stay private: the W&B images contain Synscapes frames and labels, and the Synscapes license does not
 allow redistribution. The script refuses to upload to a repo that is not private.
 

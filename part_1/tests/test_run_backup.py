@@ -7,7 +7,8 @@ from types import SimpleNamespace
 import pytest
 
 from source.scripts import backup_runs_hf
-from source.utils.run_backup import backup_files, best_checkpoints, find_runs, latest_checkpoints, marker_path
+from source.utils.run_backup import (backup_files, best_checkpoints, diagnostics_files, find_runs,
+                                     latest_checkpoints, marker_path)
 
 
 def write(path, text='x'):
@@ -218,6 +219,56 @@ def test_upload_names_the_latest_checkpoint(two_runs, capsys):
     assert {'runs/joint_seed42_a/checkpoints/best-epoch07.ckpt', 'runs/joint_seed42_a/checkpoints/last-epoch49.ckpt'} \
         <= set(paths)
     assert 'best checkpoint: best-epoch07.ckpt, latest: last-epoch49.ckpt' in capsys.readouterr().out
+
+
+def diagnostics_tree(tmp_path):
+    diag, logs = tmp_path / 'diagnostics', tmp_path / 'logs'
+    diag.mkdir()
+    logs.mkdir(exist_ok=True)
+    write(diag / 'run_a_epoch49_20261205-1200_job7.json', '{}')
+    write(diag / 'notes.txt', 'x')
+    write(logs / 'ai_in_industry_diagnose_7.log', 'date: x\ndone: y\n')
+    write(logs / 'ai_in_industry_diagnose_7.err', 'warning\n')
+    write(logs / 'ai_in_industry_diagnose_8.log', 'date: x\n')  # still running
+    write(logs / 'ai_in_industry_train_9.log', 'done: y\n')      # training log: not a diagnosis
+    return diag, logs
+
+
+def test_diagnostics_files(tmp_path):
+    diag, logs = diagnostics_tree(tmp_path)
+    assert [r for _, r in diagnostics_files(str(diag), str(logs))] == [
+        'diagnostics/run_a_epoch49_20261205-1200_job7.json',
+        'diagnostics/job/ai_in_industry_diagnose_7.log', 'diagnostics/job/ai_in_industry_diagnose_7.err']
+    assert diagnostics_files(str(tmp_path / 'missing'), str(logs))[0][1] == 'diagnostics/job/ai_in_industry_diagnose_7.log'
+
+
+def test_upload_diagnostics_once(two_runs, tmp_path, capsys):
+    runs, logs = two_runs
+    diag, _ = diagnostics_tree(tmp_path)
+    write(logs / 'ai_in_industry_diagnose_7.log', 'date: x\ndone: y\n')
+    write(logs / 'ai_in_industry_diagnose_7.err', 'warning\n')
+    api = FakeApi(remote=['diagnostics/job/ai_in_industry_diagnose_7.err'])
+    assert run_script(two_runs, api, '--diagnostics-dir', str(diag)) == 0
+    commit = [c for c in api.commits if c[2].startswith('Backup diagnostics')]
+    assert len(commit) == 1 and commit[0][2] == 'Backup diagnostics (2 files)'
+    assert sorted(commit[0][1]) == ['diagnostics/job/ai_in_industry_diagnose_7.log',
+                                    'diagnostics/run_a_epoch49_20261205-1200_job7.json']
+    assert 'diagnostics: 3 files, 1 already backed up, uploading 2' in capsys.readouterr().out
+
+
+def test_diagnostics_dry_run_and_default(two_runs, tmp_path, capsys):
+    diag, _ = diagnostics_tree(tmp_path)
+    api = FakeApi()
+    assert run_script(two_runs, api, '--dry-run', '--diagnostics-dir', str(diag)) == 0
+    assert api.commits == [] and 'would upload' in capsys.readouterr().out
+    api = FakeApi()
+    assert run_script(two_runs, api) == 0  # without --diagnostics-dir: runs only
+    assert not any(c[2].startswith('Backup diagnostics') for c in api.commits)
+
+
+def test_refuses_relative_diagnostics_dir(two_runs):
+    with pytest.raises(ValueError):
+        run_script(two_runs, FakeApi(), '--diagnostics-dir', 'diagnostics')
 
 
 def test_refuses_public_repo(two_runs, capsys):
