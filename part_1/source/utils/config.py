@@ -82,6 +82,8 @@ SCHEMA = {
         'latents_source': _choice('decoder', 'bottleneck'),  # adaptive_depth only: features the bins are taken from
         'bin_values': _choice('widths', 'projection'),       # adaptive_depth only: how a bin gets its depth value
         'positional_embedding': _BOOL,  # adaptive_depth only: learnable embedding added to the bins
+        'aspp': _BOOL,                  # DeepLabV3+ models only: false = 1x1 conv instead of ASPP (ablation)
+        'decoder_skip': _BOOL,          # DeepLabV3+ models only: false = decoder without the 1/4 skip (ablation)
     },
     'optimization': {
         'num_epochs': _INT,
@@ -98,7 +100,7 @@ SCHEMA = {
         'loss_weight_semseg': _FLOAT,
         'loss_weight_depth': _FLOAT,
         'loss_weight_aux': _FLOAT,      # weight of the auxiliary losses a model may define
-        'depth_loss': _choice('l1', 'l2'),
+        'depth_loss': _choice('l1', 'l2', 'silog'),  # silog: scale-invariant log loss (normalize_depth_loss: false)
         # Normalize the depth residual by the dataset's depth_meters_stddev before computing L1/L2, so the
         # depth loss and cross-entropy are on a comparable scale under equal loss weights (see
         # MaskedDepthRegressionLoss docstring). Only affects the training loss, not the reported metrics
@@ -297,6 +299,8 @@ KEYS_ADDED_LATER = {
     ('model', 'bin_values'): 'widths',
     ('model', 'positional_embedding'): True,
     ('trainer', 'checkpoint_every_n_epochs'): None,
+    ('model', 'aspp'): True,
+    ('model', 'decoder_skip'): True,
 }
 
 
@@ -352,6 +356,13 @@ def validate_config(cfg):
         )
     if cfg.model_name == 'adaptive_depth' and round(cfg.num_bins ** 0.5) ** 2 != cfg.num_bins:
         raise ValueError(f'model.num_bins must be a perfect square for adaptive_depth, got {cfg.num_bins}')
+    if cfg.model_name == 'adaptive_depth' and not (cfg.aspp and cfg.decoder_skip):
+        # the adaptive model has no ASPP and its decoder switch is not wired: a false value would be silently ignored
+        raise ValueError('model.aspp and model.decoder_skip must be true for adaptive_depth (not supported)')
+    if cfg.num_transformer_layers < 0:
+        raise ValueError('model.num_transformer_layers must be >= 0')
+    if cfg.depth_loss == 'silog' and cfg.normalize_depth_loss:
+        raise ValueError('loss.depth_loss: silog is invariant to the depth scale; set loss.normalize_depth_loss: false')
     for name in ('loss_weight_semseg', 'loss_weight_depth', 'loss_weight_aux'):
         if getattr(cfg, name) < 0:
             raise ValueError(f'loss.{name} must be >= 0')

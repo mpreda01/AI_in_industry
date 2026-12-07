@@ -1,5 +1,7 @@
 import torch
 
+from source.losses.si_log import SILogLoss
+
 
 class MaskedDepthRegressionLoss(torch.nn.Module):
     """
@@ -42,3 +44,17 @@ class MaskedDepthRegressionLoss(torch.nn.Module):
 
         diff = (input[valid] - target[valid]) / self.scale
         return diff.abs().mean() if self.kind == 'l1' else (diff * diff).mean()
+
+
+DEPTH_LOSSES = ('l1', 'l2', 'silog')
+
+
+def build_depth_loss(kind, scale=1.0):
+    """Depth loss of config key loss.depth_loss: 'l1' / 'l2' (MaskedDepthRegressionLoss with the given scale) or
+    'silog' (SILogLoss, scale-invariant: it takes no scale)."""
+    if kind == 'silog':
+        if scale != 1.0:
+            raise ValueError('the silog depth loss takes no scale (it is invariant to it); '
+                             'set loss.normalize_depth_loss: false')
+        return SILogLoss()
+    return MaskedDepthRegressionLoss(kind=kind, scale=scale)

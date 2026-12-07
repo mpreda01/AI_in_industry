@@ -58,6 +58,10 @@ model:
                                 # projection: each bin projected to a positive scalar depth
   positional_embedding: true    # learnable embedding added to the bins in the transformer blocks
 
+  # DeepLabV3+ models only (baselines, joint, branched); must stay true for adaptive_depth.
+  aspp: true                    # false: 1x1 conv + BN + ReLU (bottleneck -> 256 channels) instead of ASPP (ablation)
+  decoder_skip: true            # false: the decoder refines the upsampled ASPP output without the 1/4 skip (ablation)
+
 # --- Optimization -----------------------------------------------------------------------------
 optimization:
   num_epochs: 50
@@ -77,7 +81,9 @@ loss:
   loss_weight_semseg: 0.5
   loss_weight_depth: 0.5
   loss_weight_aux: 1.0          # only used by models that define auxiliary losses (e.g. bin centers)
-  depth_loss: l1                # l1 | l2, over valid ground-truth pixels only
+  depth_loss: l1                # l1 | l2 | silog, over valid ground-truth pixels only
+                                # silog: scale-invariant log loss (gamma 0.15), per image;
+                                # it needs normalize_depth_loss: false
   # Divide the depth residual by the dataset's depth_meters_stddev (29.1264 m) before computing L1/L2.
   # Without this, raw meters-scale depth loss (O(1-10) m) dwarfs cross-entropy (O(0.1-2) nats) under equal
   # loss weights, so depth dominates the total gradient and hurts segmentation ("negative transfer") even

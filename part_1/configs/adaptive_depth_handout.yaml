@@ -29,6 +29,8 @@ model:
   latents_source: bottleneck
   bin_values: projection
   positional_embedding: true
+  aspp: true
+  decoder_skip: true
 optimization:
   num_epochs: 50
   batch_size: 64

@@ -179,7 +179,8 @@ def test_area_pooled_latents_swaps_and_restores():
 
 def test_modes_per_model():
     adaptive = ModelAdaptiveDepth(adaptive_cfg(), {'depth': 1})
-    deeplab = ModelDeepLabV3Plus(Namespace(model_encoder_name='resnet18', pretrained=False), {'depth': 1})
+    deeplab = ModelDeepLabV3Plus(Namespace(model_encoder_name='resnet18', pretrained=False, aspp=True,
+                                           decoder_skip=True), {'depth': 1})
     assert rd.supported_modes(adaptive) == ['full', 'tiled', 'full_areapool']
     assert rd.supported_modes(deeplab) == ['full', 'tiled']
     with pytest.raises(ValueError):

@@ -29,6 +29,8 @@ model:
   latents_source: decoder
   bin_values: widths
   positional_embedding: true
+  aspp: true
+  decoder_skip: true
 optimization:
   num_epochs: 50
   batch_size: 64

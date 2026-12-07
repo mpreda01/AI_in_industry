@@ -1,7 +1,7 @@
 import torch
 import torch.nn.functional as F
 
-from source.models.model_parts import Encoder, get_encoder_channel_counts, ASPP, DecoderDeeplabV3p
+from source.models.model_parts import Encoder, get_encoder_channel_counts, build_context_module, DecoderDeeplabV3p
 
 
 class ModelDeepLabV3Plus(torch.nn.Module):
@@ -19,9 +19,10 @@ class ModelDeepLabV3Plus(torch.nn.Module):
 
         ch_out_encoder_bottleneck, ch_out_encoder_4x = get_encoder_channel_counts(cfg.model_encoder_name)
 
-        self.aspp = ASPP(ch_out_encoder_bottleneck, 256)
+        # model.aspp / model.decoder_skip: ablation switches (see build_context_module, DecoderDeeplabV3p)
+        self.aspp = build_context_module(ch_out_encoder_bottleneck, 256, use_aspp=cfg.aspp)
 
-        self.decoder = DecoderDeeplabV3p(256, ch_out_encoder_4x, ch_out)
+        self.decoder = DecoderDeeplabV3p(256, ch_out_encoder_4x, ch_out, use_skip=cfg.decoder_skip)
 
     def forward(self, x):
         input_resolution = (x.shape[2], x.shape[3])

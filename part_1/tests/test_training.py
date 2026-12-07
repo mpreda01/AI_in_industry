@@ -1,6 +1,7 @@
 """End-to-end smoke tests of the training system on a tiny synthetic dataset (CPU only)."""
 import csv
 import json
+import math
 import os
 import time
 
@@ -234,3 +235,52 @@ def test_resume_from_the_latest_checkpoint(tiny_dataset, tmp_path, monkeypatch, 
     assert second != first
     assert 'last-epoch01.ckpt' in checkpoint_files(second)
     assert stored_epoch(os.path.join(second, 'checkpoints', 'last-epoch01.ckpt')) == 1
+
+
+def best_checkpoint_keys(run_dir):
+    import torch
+    (name,) = [f for f in checkpoint_files(run_dir) if f.startswith('best-epoch')]
+    return set(torch.load(os.path.join(run_dir, 'checkpoints', name), map_location='cpu', weights_only=False)['state_dict'])
+
+
+DEPTH_ONLY = ['experiment.tasks=[depth]', 'trainer.checkpoint_monitor=metrics_task_depth/si_log_rmse',
+              'trainer.checkpoint_mode=min']
+ONE_STEP = ['optimization.num_epochs=1', 'trainer.limit_train_batches=1', 'trainer.test_after_fit=false']
+
+
+@pytest.mark.parametrize('model_name', ['deeplabv3p', 'deeplabv3p_multitask'])
+def test_deeplab_ablation_switches_reach_the_trained_model(tiny_dataset, tmp_path, monkeypatch, cpu_only, model_name):
+    run_dir = run_training(tiny_dataset, tmp_path, monkeypatch, f'model.model_name={model_name}', *ONE_STEP,
+                           'model.aspp=false', 'model.decoder_skip=false')
+    keys = best_checkpoint_keys(run_dir)
+    assert not any('branches' in k or 'skip_reduce' in k for k in keys)
+    assert any('aspp' in k for k in keys)  # the 1x1 replacement keeps the module name
+    assert all(math.isfinite(v) for v in read_csv_column(run_dir, 'loss_train/total'))
+
+
+def test_silog_depth_loss_is_used_in_training(tiny_dataset, tmp_path, monkeypatch, cpu_only):
+    from source.losses.si_log import SILogLoss
+    calls = []
+    original = SILogLoss.forward
+
+    def spy(self, input, target):
+        loss = original(self, input, target)
+        calls.append(float(loss))
+        return loss
+
+    monkeypatch.setattr(SILogLoss, 'forward', spy)
+    run_dir = run_training(tiny_dataset, tmp_path, monkeypatch, *DEPTH_ONLY, *ONE_STEP,
+                           'loss.depth_loss=silog', 'loss.normalize_depth_loss=false',
+                           'trainer.num_sanity_val_steps=0')  # first call = first training step
+    logged = read_csv_column(run_dir, 'loss_train/depth')
+    assert calls and logged and logged[0] == pytest.approx(calls[0], rel=1e-5)
+    assert all(math.isfinite(v) and v > 0 for v in calls)
+
+
+def test_adaptive_model_without_transformer_blocks_trains(tiny_dataset, tmp_path, monkeypatch, cpu_only):
+    run_dir = run_training(tiny_dataset, tmp_path, monkeypatch, 'model.model_name=adaptive_depth', *DEPTH_ONLY,
+                           *ONE_STEP, 'model.latents_source=bottleneck', 'model.bin_values=projection',
+                           'model.num_transformer_layers=0')
+    keys = best_checkpoint_keys(run_dir)
+    assert not any(k.startswith('net.transformer.') for k in keys) and 'net.pos_embed' in keys
+    assert all(math.isfinite(v) for v in read_csv_column(run_dir, 'loss_train/total'))

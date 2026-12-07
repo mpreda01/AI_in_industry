@@ -122,14 +122,18 @@ class Encoder(torch.nn.Module):
 
 
 class DecoderDeeplabV3p(torch.nn.Module):
-    def __init__(self, bottleneck_ch, skip_4x_ch, num_out_ch):
+    def __init__(self, bottleneck_ch, skip_4x_ch, num_out_ch, use_skip=True):
         super(DecoderDeeplabV3p, self).__init__()
 
         # DeepLabV3+ decoder (Chen et al., 2018): the 4x skip features are reduced to 48 channels so they do
         # not outweigh the ASPP features, concatenated with the upsampled ASPP output and refined by two 3x3 convs.
-        self.skip_reduce = ASPPpart(skip_4x_ch, 48, kernel_size=1, stride=1, padding=0, dilation=1)
+        # use_skip=False (ablation): no skip branch, the upsampled bottleneck features are refined alone.
+        self.use_skip = use_skip
+        skip_ch = 48 if use_skip else 0
+        if use_skip:
+            self.skip_reduce = ASPPpart(skip_4x_ch, 48, kernel_size=1, stride=1, padding=0, dilation=1)
         self.refine = torch.nn.Sequential(
-            ASPPpart(bottleneck_ch + 48, 256, kernel_size=3, stride=1, padding=1, dilation=1),
+            ASPPpart(bottleneck_ch + skip_ch, 256, kernel_size=3, stride=1, padding=1, dilation=1),
             ASPPpart(256, 256, kernel_size=3, stride=1, padding=1, dilation=1),
         )
         self.features_to_predictions = torch.nn.Conv2d(256, num_out_ch, kernel_size=1, stride=1)
@@ -138,14 +142,17 @@ class DecoderDeeplabV3p(torch.nn.Module):
         """
         DeepLabV3+ style decoder
         :param features_bottleneck: bottleneck features of scale > 4
-        :param features_skip_4x: features of encoder of scale == 4
+        :param features_skip_4x: features of encoder of scale == 4 (with use_skip=False only their size is used)
         :return: features with 256 channels and the final tensor of predictions
         """
         features_bottleneck_4x = F.interpolate(
             features_bottleneck, size=features_skip_4x.shape[2:], mode='bilinear', align_corners=False
         )
-        features_skip = self.skip_reduce(features_skip_4x)
-        features_4x = self.refine(torch.cat([features_bottleneck_4x, features_skip], dim=1))
+        if self.use_skip:
+            features_skip = self.skip_reduce(features_skip_4x)
+            features_4x = self.refine(torch.cat([features_bottleneck_4x, features_skip], dim=1))
+        else:
+            features_4x = self.refine(features_bottleneck_4x)
         predictions_4x = self.features_to_predictions(features_4x)
         return predictions_4x, features_4x
 
@@ -186,6 +193,15 @@ class ASPP(torch.nn.Module):
         out = torch.cat([branch(x) for branch in self.branches], dim=1)
         out = self.conv_out(out)
         return out
+
+
+def build_context_module(in_channels, out_channels, use_aspp=True):
+    """Module between the encoder bottleneck and the DeepLabV3+ decoder: ASPP, or (use_aspp=False, ablation) a
+    1x1 conv + BN + ReLU with the same output channels, so the decoder is unchanged and only the multi-scale and
+    image-pooling context of ASPP is removed."""
+    if use_aspp:
+        return ASPP(in_channels, out_channels)
+    return ASPPpart(in_channels, out_channels, kernel_size=1, stride=1, padding=0, dilation=1)
 
 
 class MLP(torch.nn.Module):

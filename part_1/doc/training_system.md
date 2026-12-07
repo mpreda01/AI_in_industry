@@ -24,7 +24,7 @@ source/scripts/train.py ──────────────────�
 | --- | --- |
 | `source/models/` | The networks (`nn.Module`): image in, `{task: prediction}` out. Nothing about training. |
 | `source/experiments/` | The training recipe (`LightningModule`) wrapped around **any** model: datasets and transforms, losses and their weighted sum, metrics, optimizer and LR schedule, train/val/test steps, prediction images. |
-| `source/losses/` | `CrossEntropyLoss`, `MaskedDepthRegressionLoss` (L1/L2), `SILogLoss` (still a stub). |
+| `source/losses/` | `CrossEntropyLoss`, `MaskedDepthRegressionLoss` (L1/L2), `SILogLoss`, `build_depth_loss`. |
 | `source/utils/` | `config.py` (YAML loader), `metrics.py` (mIoU, depth metrics), `helpers.py` (model / dataset / optimizer registries), transforms, visualization. |
 | `source/scripts/train.py` | The single entry point for every experiment. |
 | `cluster/`, `doc/dataset.md` | Giano scripts (environment, virtualenv, Synscapes download / extraction / preprocessing, training job `train.sbatch`) and the dataset procedure. |
@@ -47,14 +47,24 @@ There is one experiment class for all cases. What changes between experiments is
 (first-round implementation, AdaBins paper form; `configs/adaptive_depth.yaml`), and B, `bottleneck` + `projection`
 (bins from the encoder output, each bin projected to a scalar depth; `configs/adaptive_depth_handout.yaml`).
 
+Ablation switches of the DeepLabV3+ models (baselines, joint, branched; true in every base config):
+`model.aspp: false` replaces ASPP by a 1x1 conv + BN + ReLU with the same 256 output channels (decoder unchanged, so only
+the multi-scale and image-pooling context is removed; in branched, in every task branch); `model.decoder_skip: false`
+removes the 1/4 skip of the decoder (it refines the upsampled ASPP output alone). Both must stay true for
+`adaptive_depth`. The adaptive-bins ablations use `model.num_transformer_layers` (0 = no transformer block),
+`model.positional_embedding` and `loss.loss_weight_aux` (0 = chamfer loss off, still logged).
+
 Unsupported combinations are rejected at start-up (e.g. `adaptive_depth` with `[semseg, depth]`).
 
 ## 2. Running
 
-**One experiment = one versioned config file** in `configs/` (`baseline_semseg`, `baseline_depth`, `joint`,
-`branched`, `adaptive_depth`, `adaptive_depth_handout`). `experiment.name` equals the file name, and the files differ only
-in the keys that define the experiment (name, tasks, model and adaptive variant, checkpoint monitor/mode, W&B group);
-`tests/test_config.py` checks both.
+**One experiment = one versioned config file** in `configs/`: the base experiments `baseline_semseg`, `baseline_depth`,
+`joint`, `branched`, `adaptive_depth`, `adaptive_depth_handout`, and the ablations, each named `<base>_<change>`
+(`branched_no_aspp`, `branched_no_skip`, `joint_no_aspp`, `baseline_depth_silog`, `adaptive_depth_handout_layers0`,
+`_layers1`, `_layers3`, `_no_posemb`, `_no_chamfer`). `experiment.name` equals the file name; the base files differ only
+in the keys that define the experiment (name, tasks, model and adaptive variant, checkpoint monitor/mode, W&B group), and
+each ablation differs from its base only in name, W&B group and the keys it ablates. `tests/test_config.py` checks all
+of this.
 The paths in a config are literal absolute paths (`paths.dataset_root` is read-only, `paths.output_dir` receives the
 run directories). Relative paths are rejected, for the `--config` argument as well: a relative path would depend on the
 current directory.
@@ -119,9 +129,9 @@ the section as prefix (`cfg.trainer_accelerator`, `cfg.wandb_mode`).
 | `experiment` | `name`, `seed`, `tasks`, `resume` |
 | `paths` | `dataset_root` (input), `output_dir` (output) |
 | `data` | `dataset`, `workers`, `workers_validation`, `batch_size_validation` |
-| `model` | `model_name`, `model_encoder_name`, `pretrained`, adaptive-bins keys (`num_bins`, `num_heads`, `expansion`, `num_transformer_layers`, `latents_source`, `bin_values`, `positional_embedding`) |
+| `model` | `model_name`, `model_encoder_name`, `pretrained`, adaptive-bins keys (`num_bins`, `num_heads`, `expansion`, `num_transformer_layers`, `latents_source`, `bin_values`, `positional_embedding`), DeepLabV3+ switches (`aspp`, `decoder_skip`) |
 | `optimization` | `num_epochs`, `batch_size`, `optimizer`, `optimizer_lr`, `optimizer_momentum`, `optimizer_weight_decay`, `optimizer_float_16`, `lr_scheduler`, `lr_scheduler_power` |
-| `loss` | `loss_weight_semseg`, `loss_weight_depth`, `loss_weight_aux`, `depth_loss` (`l1`/`l2`), `normalize_depth_loss` |
+| `loss` | `loss_weight_semseg`, `loss_weight_depth`, `loss_weight_aux`, `depth_loss` (`l1`/`l2`/`silog`), `normalize_depth_loss` |
 | `augmentation` | `aug_input_crop_size`, `aug_geom_*` |
 | `trainer` | `accelerator`, `devices`, `log_every_n_steps`, `num_sanity_val_steps`, `limit_*_batches` (debug), `checkpoint_monitor`, `checkpoint_mode`, `save_last_checkpoint`, `checkpoint_every_n_epochs`, `test_after_fit` |
 | `wandb` | `mode` (`online`/`offline`/`disabled`), `project`, `entity`, `group`, `tags`, `notes`, `key_file` |
@@ -215,6 +225,10 @@ Loss and evaluation as implemented:
   segmentation ("negative transfer") even though the two weights are equal — observed on the real dataset: a joint
   run without normalization dropped from 83.6 to 65.8 mIoU relative to the segmentation baseline. This only rescales
   the training loss; `metrics_task_depth/*` are always reported in meters, unaffected.
+  `loss.depth_loss: silog` uses `SILogLoss` instead: per image over the valid pixels, g = log(prediction) - log(target),
+  loss = sqrt(var(g) + 0.15 mean(g)^2) (lambda = 0.85), averaged over the images with valid pixels. It is invariant to a
+  common scale of prediction and target, so the loader requires `normalize_depth_loss: false` with it. With the weight
+  0.15 replaced by 0 it equals the validation metric `si_log_rmse` / 100 of the image.
 * Total: `loss_weight_semseg * CE + loss_weight_depth * depth_loss (+ loss_weight_aux * aux)`. Weighted sum by default; other
   weighting schemes (e.g. learned/uncertainty weighting) are a later ablation, not the default.
 * Checkpoint selection: `trainer.checkpoint_monitor`. `metrics_summary/total` (for joint/branched runs) is an internal
@@ -235,7 +249,8 @@ dataset file checks, the cluster scripts (path guard, download with resume and s
 extraction with fresh file times, preprocessing and training job commands and refusals; run with `PATH=/usr/bin:/bin`), and
 end-to-end runs on a synthetic dataset in the Miniscapes layout: joint / branched / semseg-only / depth-only runs,
 run-directory contents, a loss-decreases smoke test on 8 images, the auxiliary-loss hook, and offline W&B logging including
-images and histograms. The tests use `configs/joint.yaml` as their base and override what they change.
+images and histograms; the SILog loss against a direct computation and the validation metric; the ASPP and decoder-skip
+switches, also end to end. The tests use `configs/joint.yaml` as their base and override what they change.
 
 ## 8. Changes with respect to the original template, and known gaps
 
@@ -264,13 +279,14 @@ Changes made when building this system:
   computing L1/L2, so the depth loss is on a comparable scale to cross-entropy under equal loss weights. Without it, an
   unweighted joint run measurably lost segmentation performance (83.6 → 65.8 mIoU) to the depth task dominating the
   shared gradient ("negative transfer"); default `true`. Metrics are unaffected, always in meters.
+* `SILogLoss` implemented (it was a stub) and selectable with `loss.depth_loss: silog`; ablation switches `model.aspp` and
+  `model.decoder_skip` for the DeepLabV3+ models, with one config file per ablation.
 * Config validation now rejects a `trainer.checkpoint_monitor` whose task isn't in `experiment.tasks`, and a
   `trainer.checkpoint_mode` that doesn't match the monitored metric's known direction (e.g. `si_log_rmse` needs `min`) —
   both mistakes silently kept the *worst* checkpoint instead of the best before this check existed.
 
 Known gaps (not addressed here):
 
-* `SILogLoss` is a stub, so the depth loss is L1/L2 for now.
 * The reported SI-logRMSE in `source/utils/metrics.py` hardcodes lambda = 1 and a x100 scale, and its valid mask has no
   maximum depth; lambda is not an explicit parameter and there is no `<= max depth` mask.
 * The depth head is `exp(x)` clamped to [0.1, 300] m and is trained with L1 in meters: far pixels dominate the loss and the

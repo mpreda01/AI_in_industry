@@ -14,9 +14,23 @@ EXPERIMENT_CONFIGS = sorted(glob.glob(os.path.join(PART1_DIR, 'configs', '*.yaml
 # Fixed base for the tests: a versioned experiment file whose model and tasks do not change.
 BASE_CONFIG = os.path.join(PART1_DIR, 'configs', 'joint.yaml')
 
-# Keys that define an experiment; every other key must be identical across the experiment configs.
+# Keys that define an experiment; every other key must be identical across the base experiment configs.
 EXPERIMENT_DEFINING_KEYS = {'name', 'tasks', 'model_name', 'trainer_checkpoint_monitor', 'trainer_checkpoint_mode',
                             'wandb_group', 'latents_source', 'bin_values'}
+BASE_EXPERIMENTS = {'baseline_semseg', 'baseline_depth', 'joint', 'branched', 'adaptive_depth',
+                    'adaptive_depth_handout'}
+# Ablation experiment -> (base experiment, the keys it changes and their values). Name and W&B group differ too.
+ABLATIONS = {
+    'branched_no_aspp': ('branched', {'aspp': False}),
+    'branched_no_skip': ('branched', {'decoder_skip': False}),
+    'joint_no_aspp': ('joint', {'aspp': False}),
+    'baseline_depth_silog': ('baseline_depth', {'depth_loss': 'silog', 'normalize_depth_loss': False}),
+    'adaptive_depth_handout_layers0': ('adaptive_depth_handout', {'num_transformer_layers': 0}),
+    'adaptive_depth_handout_layers1': ('adaptive_depth_handout', {'num_transformer_layers': 1}),
+    'adaptive_depth_handout_layers3': ('adaptive_depth_handout', {'num_transformer_layers': 3}),
+    'adaptive_depth_handout_no_posemb': ('adaptive_depth_handout', {'positional_embedding': False}),
+    'adaptive_depth_handout_no_chamfer': ('adaptive_depth_handout', {'loss_weight_aux': 0.0}),
+}
 
 
 def _read(path):
@@ -31,9 +45,13 @@ def raw(tmp_path):
     return raw
 
 
+def _name(path):
+    return os.path.splitext(os.path.basename(path))[0]
+
+
 def test_experiment_configs_exist():
-    names = {os.path.splitext(os.path.basename(p))[0] for p in EXPERIMENT_CONFIGS}
-    assert {'baseline_semseg', 'baseline_depth', 'joint', 'branched', 'adaptive_depth', 'adaptive_depth_handout'} <= names
+    # every file in configs/ is a base experiment or a listed ablation, and each of them exists
+    assert {_name(p) for p in EXPERIMENT_CONFIGS} == BASE_EXPERIMENTS | set(ABLATIONS)
 
 
 @pytest.mark.parametrize('path', [REFERENCE_CONFIG] + EXPERIMENT_CONFIGS, ids=os.path.basename)
@@ -52,10 +70,22 @@ def test_experiment_name_matches_file_name(path):
 def test_experiment_configs_share_the_same_setup():
     """Compared runs may differ only in the keys that define the experiment (no hidden confounders)."""
     base = vars(build_config(_read(BASE_CONFIG)))
-    for path in [REFERENCE_CONFIG] + EXPERIMENT_CONFIGS:
+    for path in [REFERENCE_CONFIG] + [p for p in EXPERIMENT_CONFIGS if _name(p) in BASE_EXPERIMENTS]:
         other = vars(build_config(_read(path)))
         differing = {k for k in base if base[k] != other[k]}
         assert differing <= EXPERIMENT_DEFINING_KEYS, (os.path.basename(path), differing - EXPERIMENT_DEFINING_KEYS)
+
+
+@pytest.mark.parametrize('name', sorted(ABLATIONS))
+def test_ablation_configs_change_only_their_own_keys(name):
+    parent, changes = ABLATIONS[name]
+    folder = os.path.dirname(BASE_CONFIG)
+    base = vars(build_config(_read(os.path.join(folder, f'{parent}.yaml'))))
+    other = vars(build_config(_read(os.path.join(folder, f'{name}.yaml'))))
+    differing = {k for k in base if base[k] != other[k]}
+    assert differing == set(changes) | {'name', 'wandb_group'}
+    assert {k: other[k] for k in changes} == changes
+    assert other['name'] == other['wandb_group'] == name
 
 
 def test_config_is_flattened(raw, tmp_path):
@@ -222,6 +252,42 @@ def test_run_config_of_older_runs_gets_the_first_round_values(raw):
     cfg = build_run_config(raw)
     assert (cfg.latents_source, cfg.bin_values, cfg.positional_embedding) == ('decoder', 'widths', True)
     assert cfg.trainer_checkpoint_every_n_epochs is None
+    assert cfg.aspp is True and cfg.decoder_skip is True
+
+
+@pytest.mark.parametrize('key', ['aspp', 'decoder_skip'])
+def test_deeplab_switches_are_validated(raw, key):
+    raw['model'][key] = 'no'
+    with pytest.raises(TypeError):
+        build_config(raw)
+    raw['model'][key] = False
+    assert getattr(build_config(raw), key) is False  # accepted for the DeepLabV3+ models
+
+
+@pytest.mark.parametrize('key', ['aspp', 'decoder_skip'])
+def test_deeplab_switches_cannot_be_turned_off_for_the_adaptive_model(key):
+    raw = _read(os.path.join(os.path.dirname(BASE_CONFIG), 'adaptive_depth_handout.yaml'))
+    raw['model'][key] = False
+    with pytest.raises(ValueError, match='adaptive_depth'):
+        build_config(raw)
+
+
+def test_silog_requires_an_unnormalized_depth_loss(raw):
+    raw['loss']['depth_loss'] = 'silog'
+    with pytest.raises(ValueError, match='normalize_depth_loss'):
+        build_config(copy.deepcopy(raw))
+    raw['loss']['normalize_depth_loss'] = False
+    assert build_config(raw).depth_loss == 'silog'
+
+
+@pytest.mark.parametrize('value, ok', [(-1, False), (0, True), (3, True)])
+def test_number_of_transformer_layers(raw, value, ok):
+    raw['model']['num_transformer_layers'] = value
+    if ok:
+        assert build_config(raw).num_transformer_layers == value
+    else:
+        with pytest.raises(ValueError):
+            build_config(raw)
 
 
 def test_run_config_keeps_the_values_written_in_the_file(raw):
