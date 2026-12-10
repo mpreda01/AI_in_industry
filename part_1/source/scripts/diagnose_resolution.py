@@ -1,9 +1,14 @@
 """
-Depth and segmentation metrics of one checkpoint on the validation split in the modes full / tiled / full_areapool
-(see source/utils/resolution_diagnosis.py). Reads the run's config.yaml; writes one JSON file, nothing else.
+Depth and segmentation metrics of one checkpoint on the validation (default) or test split in the modes full / tiled /
+full_areapool (see source/utils/resolution_diagnosis.py). Reads the run's config.yaml; writes one JSON file, nothing
+else.
 
     python -m source.scripts.diagnose_resolution --run-dir <abs run dir> --checkpoint <abs .ckpt> --out <abs .json>
-        [--modes full tiled full_areapool] [--tasks depth semseg] [--tile N] [--stride N] [--limit-batches N]
+        [--split val|test] [--modes full tiled full_areapool] [--tasks depth semseg] [--tile N] [--stride N]
+        [--limit-batches N]
+
+Test split: no comparison with logged metrics (training logs validation only), and evaluated once per checkpoint: a
+second test evaluation of the same checkpoint is refused if the output folder already holds one.
 
 Defaults: every task of the run; every mode the model supports (full_areapool only for depth); tile = the run's
 training crop size; stride = tile / 2. JSON per mode: depth in "metrics" / "minus_logged", segmentation in
@@ -33,6 +38,7 @@ def parse_args(argv):
     parser.add_argument('--run-dir', required=True)
     parser.add_argument('--checkpoint', required=True)
     parser.add_argument('--out', required=True)
+    parser.add_argument('--split', choices=rd.SPLITS, default='val')
     parser.add_argument('--modes', nargs='+', choices=rd.MODES, default=None)
     parser.add_argument('--tasks', nargs='+', choices=rd.TASKS, default=None)
     parser.add_argument('--tile', type=int, default=None)
@@ -64,6 +70,13 @@ def main(argv=None):
         raise FileExistsError(f'refusing to overwrite {out}')
     if not os.path.isdir(os.path.dirname(out)):
         raise FileNotFoundError(f'output folder missing: {os.path.dirname(out)}')
+    if args.split == 'test':
+        if args.limit_batches is not None:
+            raise ValueError('--limit-batches is for quick validation checks only; '
+                             'the test split is evaluated once, whole')
+        previous = rd.existing_test_results(os.path.dirname(out), run_dir, checkpoint)
+        if previous:
+            raise FileExistsError(f'test split already evaluated for {checkpoint}: {previous}')
 
     with open(os.path.join(run_dir, 'config.yaml')) as f:
         cfg = build_run_config(yaml.safe_load(f))  # runs made before later schema keys load too
@@ -72,7 +85,8 @@ def main(argv=None):
     if missing or not tasks:
         raise ValueError(f'tasks {missing or tasks} not in the run (tasks of the run: {cfg.tasks})')
     cfg.run_dir = run_dir
-    logged = {task: rd.logged_metrics(run_dir, epoch, task) for task in tasks}
+    test = args.split == 'test'
+    logged = {} if test else {task: rd.logged_metrics(run_dir, epoch, task) for task in tasks}
     tile = args.tile or cfg.aug_input_crop_size
     stride = args.stride or tile // 2
 
@@ -87,7 +101,7 @@ def main(argv=None):
     if unsupported:
         raise ValueError(f'modes {unsupported} not supported by {type(net).__name__} with tasks {tasks}')
 
-    loader = experiment.val_dataloader()
+    loader = experiment.test_dataloader() if test else experiment.val_dataloader()
     commit, dirty = git_state()
     result = {
         'run_dir': run_dir,
@@ -95,8 +109,8 @@ def main(argv=None):
         'checkpoint_epoch': epoch,
         'model': cfg.model_name,
         'tasks': tasks,
-        'split': 'val',
-        'num_val_images': len(loader.dataset),
+        'split': args.split,
+        'num_images': len(loader.dataset),
         'tile': tile,
         'stride': stride,
         'limit_batches': args.limit_batches,
@@ -111,10 +125,12 @@ def main(argv=None):
             'device': torch.cuda.get_device_name(0) if device.type == 'cuda' else 'cpu',
         },
     }
-    if 'depth' in tasks:
-        result['logged_at_checkpoint_epoch'] = logged['depth']
-    if 'semseg' in tasks:
-        result['semseg_logged_at_checkpoint_epoch'] = logged['semseg']
+    if not test:
+        result['num_val_images'] = len(loader.dataset)
+        if 'depth' in tasks:
+            result['logged_at_checkpoint_epoch'] = logged['depth']
+        if 'semseg' in tasks:
+            result['semseg_logged_at_checkpoint_epoch'] = logged['semseg']
     for mode in modes:
         mode_tasks = ['depth'] if mode == 'full_areapool' else tasks
         res = rd.evaluate(net, loader, experiment.metrics, mode_tasks, mode, tile, stride, device,
@@ -123,15 +139,20 @@ def main(argv=None):
         parts = []
         if 'depth' in res:
             m = res['depth']
-            entry.update(metrics=m, images_with_valid_depth=res['images_with_valid_depth'],
-                         minus_logged=rd.compare_to_logged(m, logged['depth']))
-            parts.append(f'si_log_rmse {m["si_log_rmse"]:.4f}  delta1 {m["delta1"]:.2f}  mae {m["mae"]:.3f} '
-                         f'(logged full frame: {logged["depth"].get("si_log_rmse", float("nan")):.4f})')
+            entry.update(metrics=m, images_with_valid_depth=res['images_with_valid_depth'])
+            part = f'si_log_rmse {m["si_log_rmse"]:.4f}  delta1 {m["delta1"]:.2f}  mae {m["mae"]:.3f}'
+            if not test:
+                entry['minus_logged'] = rd.compare_to_logged(m, logged['depth'])
+                part += f' (logged full frame: {logged["depth"].get("si_log_rmse", float("nan")):.4f})'
+            parts.append(part)
         if 'semseg' in res:
             m = res['semseg']
-            entry.update(semseg_metrics=m, semseg_minus_logged=rd.compare_to_logged(m, logged['semseg']))
-            parts.append(f'mean_iou {m["mean_iou"]:.2f} '
-                         f'(logged full frame: {logged["semseg"].get("mean_iou", float("nan")):.2f})')
+            entry['semseg_metrics'] = m
+            part = f'mean_iou {m["mean_iou"]:.2f}'
+            if not test:
+                entry['semseg_minus_logged'] = rd.compare_to_logged(m, logged['semseg'])
+                part += f' (logged full frame: {logged["semseg"].get("mean_iou", float("nan")):.2f})'
+            parts.append(part)
         result['modes'][mode] = entry
         print(f'{mode}: ' + '  |  '.join(parts) + f'  ({res["num_images"]} images, {res["seconds"]} s)', flush=True)
 

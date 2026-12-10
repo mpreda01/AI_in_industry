@@ -9,8 +9,9 @@ trained on random 256x256 crops; the `tiled` mode evaluates any model, depth and
 
 ## Modes
 
-All modes use the validation split (2500 images), the validation transforms and `MetricsDepth` / `MetricsSemseg`, as
-validation during training does. Tasks: every task of the run by default (`--tasks depth semseg` to choose).
+All modes use the validation split (2500 images) by default, or the test split (2500 images) with `--split test`, the
+validation transforms and `MetricsDepth` / `MetricsSemseg`, as validation during training does. Tasks: every task of
+the run by default (`--tasks depth semseg` to choose).
 
 | Mode | Input to the model | Models |
 | --- | --- | --- |
@@ -33,9 +34,9 @@ sbatch /scratch.hpc/marco.zocco2/AI_in_industry/part_1/cluster/diagnose_resoluti
 epoch, kept when `trainer.save_last_checkpoint` is true) or `epochNN.ckpt` (every N epochs, kept when
 `trainer.checkpoint_every_n_epochs` is set). The epoch is read from the file name.
 
-Optional arguments: `--modes full tiled full_areapool` (default: every mode the model supports), `--tasks depth semseg`
-(default: every task of the run), `--tile N`,
-`--stride N`. The job refuses a run directory outside `industry/runs`, any other checkpoint file, and uncommitted
+Optional arguments: `--split test` (default `val`; see below), `--modes full tiled full_areapool` (default: every mode
+the model supports), `--tasks depth semseg` (default: every task of the run), `--tile N`, `--stride N`. The job refuses
+a run directory outside `industry/runs`, any other checkpoint file, and uncommitted
 changes in the repo. It only reads the run directory.
 
 Output: `industry/diagnostics/<run>_<checkpoint>_<time>_job<id>.json` (an existing file is never overwritten) with, per mode,
@@ -43,6 +44,15 @@ the depth metrics (`metrics`, difference to the metrics logged at the checkpoint
 segmentation metrics (`semseg_metrics`, `semseg_minus_logged`; mean and per-class IoU), the number of images and the
 time; plus the tasks, the tile settings and the commit, host and device of the diagnosis. Job log:
 `industry/logs/ai_in_industry_diagnose_<job>.log`; one line per mode is printed there as well.
+
+Test split (`--split test`): for the final evaluation, once the configuration is frozen. No comparison with logged
+metrics (training logs validation only), so the JSON has no `minus_logged` / `semseg_minus_logged` and no logged values;
+`split` is `test`, and the output name carries `_test`:
+`industry/diagnostics/<run>_<checkpoint>_test_<time>_job<id>.json`.
+Each checkpoint is evaluated on the test split once: the tool refuses a second test evaluation of the same run and
+checkpoint when the output folder already holds one (checked before loading the model), and refuses `--limit-batches`
+with the test split. Two test jobs for the same checkpoint submitted at the same time are not caught (neither result
+exists yet); submit each checkpoint once.
 
 Locally (any machine with the dataset): `python -m source.scripts.diagnose_resolution --run-dir <abs> --checkpoint
 <abs> --out <abs .json>` from `part_1/`.

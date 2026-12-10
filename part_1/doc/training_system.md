@@ -61,13 +61,12 @@ Unsupported combinations are rejected at start-up (e.g. `adaptive_depth` with `[
 **One experiment = one versioned config file** in `configs/`: the base experiments `baseline_semseg`, `baseline_depth`,
 `joint`, `branched`, `adaptive_depth`, `adaptive_depth_handout`, and the ablations, each named `<base>_<change>`
 (`branched_no_aspp`, `branched_no_skip`, `joint_no_aspp`, `baseline_depth_silog`, `adaptive_depth_handout_layers0`,
-`_layers1`, `_layers3`, `_no_posemb`, `_no_chamfer`). `experiment.name` equals the file name; the base files differ only
-in the keys that define the experiment (name, tasks, model and adaptive variant, checkpoint monitor/mode, W&B group), and
-each ablation differs from its base only in name, W&B group and the keys it ablates. `tests/test_config.py` checks all
-of this.
-The paths in a config are literal absolute paths (`paths.dataset_root` is read-only, `paths.output_dir` receives the
-run directories). Relative paths are rejected, for the `--config` argument as well: a relative path would depend on the
-current directory.
+`_layers1`, `_layers3`, `_no_posemb`, `_no_chamfer`, `_layers0_no_chamfer`). `experiment.name` equals the file name; the
+base files differ only in the keys that define the experiment (name, tasks, model and adaptive variant, checkpoint
+monitor/mode, W&B group), and each ablation differs from its base only in name, W&B group and the keys it ablates.
+`tests/test_config.py` checks all of this. The paths in a config are literal absolute paths (`paths.dataset_root` is
+read-only, `paths.output_dir` receives the run directories). Relative paths are rejected, for the `--config` argument as
+well: a relative path would depend on the current directory.
 
 Run the experiment described by a config file, from `part_1/` (so that `source` is importable):
 

@@ -10,6 +10,7 @@ import torch.nn.functional as F
 from source.models import ModelDeepLabV3Plus
 from source.models.model_adaptive_depth import ModelAdaptiveDepth
 from source.models.model_parts import LatentsExtractor
+from source.experiments import ExperimentMultiTask
 from source.scripts.diagnose_resolution import main as diagnose
 from source.scripts.train import main as train
 from source.utils import resolution_diagnosis as rd
@@ -393,3 +394,65 @@ def test_diagnosis_of_a_two_task_run_measures_both_tasks(tiny_dataset, tmp_path,
     with open(only_depth) as f:
         result = json.load(f)
     assert result['tasks'] == ['depth'] and 'semseg_metrics' not in result['modes']['tiled']
+
+
+def test_existing_test_results_finds_only_test_evaluations_of_the_same_checkpoint(tmp_path):
+    run, ckpt = '/r/run_seed42_20261201-000000', '/r/run_seed42_20261201-000000/checkpoints/last-epoch49.ckpt'
+    files = {
+        'old_val.json': {'run_dir': run, 'checkpoint': ckpt, 'modes': {}},          # before the split key: validation
+        'val.json': {'split': 'val', 'run_dir': run, 'checkpoint': ckpt},
+        'test.json': {'split': 'test', 'run_dir': run + '/', 'checkpoint': ckpt},   # path compared normalized
+        'test_other_ckpt.json': {'split': 'test', 'run_dir': run, 'checkpoint': ckpt.replace('49', '44')},
+        'test_other_run.json': {'split': 'test', 'run_dir': run + 'x', 'checkpoint': ckpt},
+        'list.json': [1, 2],
+    }
+    for name, content in files.items():
+        (tmp_path / name).write_text(json.dumps(content))
+    (tmp_path / 'broken.json').write_text('{')
+    (tmp_path / 'test.txt').write_text(json.dumps(files['test.json']))
+    assert rd.existing_test_results(str(tmp_path), run, ckpt) == ['test.json']
+
+
+def test_diagnosis_on_the_test_split(tiny_dataset, tmp_path, cpu_only, monkeypatch):
+    run_dir = tiny_run(tiny_dataset, tmp_path, 'joint.yaml', 'trainer.checkpoint_every_n_epochs=1')
+    latest = os.path.join(run_dir, 'checkpoints', 'last-epoch01.ckpt')
+    first = os.path.join(run_dir, 'checkpoints', 'epoch00.ckpt')
+    out_dir = tmp_path / 'diagnostics'
+    out_dir.mkdir()
+    # a validation evaluation of the checkpoint does not block its test evaluation
+    diagnose(['--run-dir', run_dir, '--checkpoint', latest, '--out', str(out_dir / 'val.json')])
+    out = str(out_dir / 'test.json')
+    diagnose(['--run-dir', run_dir, '--checkpoint', latest, '--out', out, '--split', 'test'])
+    with open(out) as f:
+        result = json.load(f)
+    with open(out_dir / 'val.json') as f:
+        val = json.load(f)
+    assert result['split'] == 'test' and val['split'] == 'val'
+    assert result['num_images'] == 2 and val['num_images'] == val['num_val_images'] == 4  # test split: 2 images
+    assert not {'num_val_images', 'logged_at_checkpoint_epoch', 'semseg_logged_at_checkpoint_epoch'} & set(result)
+    assert list(result['modes']) == ['full', 'tiled']
+    for mode in result['modes'].values():
+        assert mode['num_images'] == 2
+        assert set(mode['metrics']) >= {'si_log_rmse', 'delta1', 'mae'} and 'mean_iou' in mode['semseg_metrics']
+        assert 'minus_logged' not in mode and 'semseg_minus_logged' not in mode
+    assert result['modes']['full']['metrics'] != val['modes']['full']['metrics']
+
+    def no_evaluation(*args, **kwargs):
+        raise AssertionError('evaluation started')
+    os.rename(out, out_dir / 'renamed.json')  # found by content, not by name
+    with monkeypatch.context() as m:
+        m.setattr(rd, 'evaluate', no_evaluation)
+        m.setattr(ExperimentMultiTask, 'load_from_checkpoint', no_evaluation)
+        with pytest.raises(FileExistsError, match='already evaluated'):
+            diagnose(['--run-dir', run_dir, '--checkpoint', latest, '--out', str(out_dir / 'again.json'),
+                      '--split', 'test'])
+        with pytest.raises(ValueError, match='limit-batches'):
+            diagnose(['--run-dir', run_dir, '--checkpoint', first, '--out', str(out_dir / 'limited.json'),
+                      '--split', 'test', '--limit-batches', '1'])
+    assert not (out_dir / 'again.json').exists() and not (out_dir / 'limited.json').exists()
+    # another checkpoint of the same run, and validation of the evaluated one, are still allowed
+    diagnose(['--run-dir', run_dir, '--checkpoint', first, '--out', str(out_dir / 'test_first.json'),
+              '--split', 'test', '--modes', 'full'])
+    diagnose(['--run-dir', run_dir, '--checkpoint', latest, '--out', str(out_dir / 'val2.json'), '--modes', 'full'])
+    with pytest.raises(SystemExit):
+        diagnose(['--run-dir', run_dir, '--checkpoint', first, '--out', str(out_dir / 'x.json'), '--split', 'train'])

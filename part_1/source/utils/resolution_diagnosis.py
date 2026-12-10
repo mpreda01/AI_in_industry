@@ -15,6 +15,7 @@ with a segmentation output, in the first two):
 """
 import contextlib
 import csv
+import json
 import os
 import re
 import time
@@ -194,3 +195,26 @@ def logged_depth_metrics(run_dir, epoch):
 def compare_to_logged(measured, logged):
     """measured - logged for every metric present in both."""
     return {k: measured[k] - logged[k] for k in sorted(measured) if k in logged}
+
+
+SPLITS = ('val', 'test')
+
+
+def existing_test_results(folder, run_dir, checkpoint):
+    """JSON files in ``folder`` that already hold a test-split evaluation of ``checkpoint`` of ``run_dir``. The test
+    split is evaluated once per checkpoint; files without a "split" key are validation results (written before the
+    key existed)."""
+    found = []
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(folder, name)) as f:
+                result = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if (isinstance(result, dict) and result.get('split') == 'test'
+                and os.path.normpath(str(result.get('run_dir'))) == os.path.normpath(run_dir)
+                and os.path.normpath(str(result.get('checkpoint'))) == os.path.normpath(checkpoint)):
+            found.append(name)
+    return found

@@ -464,6 +464,23 @@ def test_diagnose_job_refusals(fake, args, message):
     assert not (fake.work / 'diagnostics').exists()
 
 
+@pytest.mark.parametrize('split_args, tag', [(['--split', 'test'], '_test'), (['--split=test'], '_test'),
+                                             (['--split', 'val'], ''), (['--modes', 'full'], '')])
+def test_diagnose_job_tags_test_outputs(fake, split_args, tag):
+    calls = stub_venv(fake)
+    run_dir = put_run(fake)
+    checkpoint = str(run_dir / 'checkpoints' / 'last-epoch49.ckpt')
+    result = fake.run('diagnose_resolution.sbatch', {'SLURM_CPUS_PER_TASK': '4', 'SLURM_JOB_ID': '7'},
+                      [str(run_dir), checkpoint, *split_args])
+    assert result.returncode == 0, result.stdout + result.stderr
+    recorded = [json.loads(line) for line in calls.read_text().splitlines() if line.strip() != '["--version"]']
+    args = recorded[0]
+    out = args[args.index('--out') + 1]
+    assert args[-len(split_args):] == split_args
+    assert re.fullmatch(re.escape(str(fake.work / 'diagnostics' / run_dir.name)) + '_last-epoch49' + tag
+                        + r'_\d{8}-\d{6}_job7\.json', out), out
+
+
 @pytest.mark.parametrize('name', ['last-epoch49.ckpt', 'epoch04.ckpt'])
 def test_diagnose_job_accepts_latest_and_periodic_checkpoints(fake, name):
     calls = stub_venv(fake)

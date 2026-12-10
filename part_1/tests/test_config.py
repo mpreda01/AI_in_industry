@@ -30,6 +30,8 @@ ABLATIONS = {
     'adaptive_depth_handout_layers3': ('adaptive_depth_handout', {'num_transformer_layers': 3}),
     'adaptive_depth_handout_no_posemb': ('adaptive_depth_handout', {'positional_embedding': False}),
     'adaptive_depth_handout_no_chamfer': ('adaptive_depth_handout', {'loss_weight_aux': 0.0}),
+    'adaptive_depth_handout_layers0_no_chamfer': ('adaptive_depth_handout',
+                                                  {'num_transformer_layers': 0, 'loss_weight_aux': 0.0}),
 }
 
 
