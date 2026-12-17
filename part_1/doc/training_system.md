@@ -112,8 +112,8 @@ sbatch /scratch.hpc/marco.zocco2/AI_in_industry/part_1/cluster/train.sbatch \
     /scratch.hpc/marco.zocco2/AI_in_industry/part_1/configs/joint.yaml 42
 ```
 
-`train.sh` is the job script of the first-round runs, kept as a record: it uses that setup's paths and virtualenv and a
-relative `--config`, which the loader rejects, so it does not run as is.
+The first-round job script `train.sh` was removed (it is at commit 7124670): it used that setup's paths and virtualenv and
+a relative `--config`, which the loader rejects.
 
 **Long or expensive runs must be agreed on first** (project rule): propose the command, duration and resources.
 
@@ -232,8 +232,8 @@ Loss and evaluation as implemented:
   weighting schemes (e.g. learned/uncertainty weighting) are a later ablation, not the default.
 * Checkpoint selection: `trainer.checkpoint_monitor`. `metrics_summary/total` (for joint/branched runs) is an internal
   convenience so `ModelCheckpoint` has one scalar to compare when mIoU and SI-logRMSE are on different scales and
-  directions — it is not one of this project's reported metrics (those are per-task mIoU and SI-logRMSE, see
-  `doc/descrizione progetto .txt`). It is exactly 0 until a task passes 50 mIoU, so in short or early runs every epoch
+  directions — it is not one of this project's reported metrics (those are per-task mIoU and SI-logRMSE). It is exactly
+  0 until a task passes 50 mIoU, so in short or early runs every epoch
   ties and the first checkpoint is kept; for such runs, or for single-task runs, monitor `metrics_task_semseg/mean_iou`
   (max) or `metrics_task_depth/si_log_rmse` (min) directly instead.
 * Test split: only predictions are written (no metrics), so the test set is never used for tuning.

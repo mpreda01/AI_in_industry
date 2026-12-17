@@ -1,6 +1,6 @@
 # baseline_semseg: single-task baseline, segmentation only (DeepLabV3+).
 # First-round equivalent: results/training/baseline_semseg_seed42_20260925-201822/ (that run's config file was not kept;
-# the settings are reconstructed from doc/stato_progetto_part1.md section 5 and config.yaml at 7124670).
+# the settings are reconstructed from doc/stato_progetto_part1.md section 5 and config.yaml, both at commit 7124670).
 # Every key is required; each key is documented in config.yaml and doc/training_system.md section 3.
 # Paths are absolute. Run from part_1/:
 #     python -m source.scripts.train --config /abs/path/to/part_1/configs/baseline_semseg.yaml

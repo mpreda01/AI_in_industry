@@ -1,6 +1,6 @@
 # branched: branched multi-task model: shared encoder, one ASPP + decoder per task.
 # First-round equivalent: results/training/branched_deeplabv3p_seed42_20260929-165318/ (that run's config file was not kept;
-# the settings are reconstructed from doc/stato_progetto_part1.md section 5 and config.yaml at 7124670).
+# the settings are reconstructed from doc/stato_progetto_part1.md section 5 and config.yaml, both at commit 7124670).
 # Every key is required; each key is documented in config.yaml and doc/training_system.md section 3.
 # Paths are absolute. Run from part_1/:
 #     python -m source.scripts.train --config /abs/path/to/part_1/configs/branched.yaml
