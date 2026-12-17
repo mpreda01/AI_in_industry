@@ -23,7 +23,7 @@ checkpoints are on [Hugging Face](https://huggingface.co/datasets/MZR1/ai_in_ind
 | --- | --- |
 | `source/` | models, datasets, losses, metrics, training (`scripts/train.py`) and evaluation (`scripts/diagnose_resolution.py`) |
 | `configs/` | one file per experiment (base models and ablations); `config.yaml` documents every key |
-| `cluster/` | scripts for the Giano cluster: environment, dataset download and preprocessing, training and evaluation jobs |
+| `cluster/` | SLURM scripts: environment, dataset download and preprocessing, training and evaluation jobs |
 | `results/` | `ablation/` (evaluations and training curves), `dataset/` (preprocessing records), `training/` (first round) |
 | `doc/` | `training_system.md`, `dataset.md`, `resolution_diagnosis.md`, `backup.md`, the presentation |
 | `img/` | training plots of the first round |
@@ -32,7 +32,7 @@ checkpoints are on [Hugging Face](https://huggingface.co/datasets/MZR1/ai_in_ind
 ## How to use
 
 From `part_1/`, with Python 3.11-3.13 and `pip install -r requirements.txt` (paths in configs and arguments are absolute;
-the configs hold the cluster paths, override them as below):
+the configs hold the paths of the original setup, override them as below):
 
 ```bash
 # dataset: download and preprocess Synscapes as in doc/dataset.md
@@ -43,5 +43,5 @@ python -m source.scripts.diagnose_resolution --run-dir <run> --checkpoint <run>/
 python -m pytest -q
 ```
 
-On the cluster use `cluster/train.sbatch` and `cluster/diagnose_resolution.sbatch`; details in
-`doc/training_system.md` and `doc/resolution_diagnosis.md`.
+On a SLURM cluster, `cluster/train.sbatch` and `cluster/diagnose_resolution.sbatch` run the same commands as jobs (set
+the folders in `cluster/env.sh` first). Details in `doc/training_system.md` and `doc/resolution_diagnosis.md`.
