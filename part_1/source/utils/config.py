@@ -1,10 +1,12 @@
 """
 YAML based configuration of a training run.
 
-One experiment = one complete YAML file (see ``config.yaml`` in the repository root). The file is grouped in
-sections for readability; the loader validates it against ``SCHEMA`` below (unknown, missing or badly typed keys
-are errors) and flattens it into a single ``argparse.Namespace`` so the rest of the code reads ``cfg.optimizer_lr``,
-``cfg.tasks``, ... Individual values can be overridden from the command line with ``section.key=value``.
+One experiment = one complete YAML file (``configs/<experiment>.yaml``; ``config.yaml`` documents every key). The
+file is grouped in sections for readability; the loader validates it against ``SCHEMA`` below (unknown, missing or
+badly typed keys are errors) and flattens it into a single ``argparse.Namespace`` so the rest of the code reads
+``cfg.optimizer_lr``, ``cfg.tasks``, ... Individual values can be overridden from the command line with
+``section.key=value``. Paths (the config file and every path key) must be absolute: a relative path would depend on
+the current directory.
 """
 import argparse
 import json
@@ -17,8 +19,11 @@ import yaml
 from source.datasets.definitions import MOD_SEMSEG, MOD_DEPTH
 
 
-def expandpath(path):
-    return os.path.abspath(os.path.expandvars(os.path.expanduser(path)))
+def check_absolute_path(where, path):
+    """Return the normalized path; raise if it is relative ('~' is not expanded, so '~/x' is relative too)."""
+    if not os.path.isabs(path):
+        raise ValueError(f'{where} must be an absolute path, got "{path}"')
+    return os.path.normpath(path)
 
 
 def str2bool(v):
@@ -74,6 +79,11 @@ SCHEMA = {
         'num_heads': _INT,              # adaptive_depth only
         'expansion': _INT,              # adaptive_depth only
         'num_transformer_layers': _INT,  # adaptive_depth only
+        'latents_source': _choice('decoder', 'bottleneck'),  # adaptive_depth only: features the bins are taken from
+        'bin_values': _choice('widths', 'projection'),       # adaptive_depth only: how a bin gets its depth value
+        'positional_embedding': _BOOL,  # adaptive_depth only: learnable embedding added to the bins
+        'aspp': _BOOL,                  # DeepLabV3+ models only: false = 1x1 conv instead of ASPP (ablation)
+        'decoder_skip': _BOOL,          # DeepLabV3+ models only: false = decoder without the 1/4 skip (ablation)
     },
     'optimization': {
         'num_epochs': _INT,
@@ -90,7 +100,7 @@ SCHEMA = {
         'loss_weight_semseg': _FLOAT,
         'loss_weight_depth': _FLOAT,
         'loss_weight_aux': _FLOAT,      # weight of the auxiliary losses a model may define
-        'depth_loss': _choice('l1', 'l2'),
+        'depth_loss': _choice('l1', 'l2', 'silog'),  # silog: scale-invariant log loss (normalize_depth_loss: false)
         # Normalize the depth residual by the dataset's depth_meters_stddev before computing L1/L2, so the
         # depth loss and cross-entropy are on a comparable scale under equal loss weights (see
         # MaskedDepthRegressionLoss docstring). Only affects the training loss, not the reported metrics
@@ -115,7 +125,8 @@ SCHEMA = {
         'limit_test_batches': _NUM_OPT,
         'checkpoint_monitor': _STR,     # logged metric that selects the best checkpoint
         'checkpoint_mode': _choice('max', 'min'),
-        'save_last_checkpoint': _BOOL,  # also keep last.ckpt (needed to resume; doubles checkpoint disk usage)
+        'save_last_checkpoint': _BOOL,  # also keep the latest epoch as last-epochNN.ckpt (resume, final weights)
+        'checkpoint_every_n_epochs': _INT_OPT,  # null = off; N = also keep a checkpoint every N epochs (epochNN.ckpt)
         'test_after_fit': _BOOL,        # write test-split predictions with the best checkpoint
     },
     'wandb': {
@@ -270,13 +281,36 @@ def build_config(raw, overrides=()):
             assert name not in flat, f'Config key collision on "{name}"'
             flat[name] = value
 
-    for key in PATH_KEYS:
-        if flat[key] is not None:
-            flat[key] = expandpath(flat[key])
+    for section, keys in SCHEMA.items():
+        for key in keys:
+            name = _flat_name(section, key)
+            if name in PATH_KEYS and flat[name] is not None:
+                flat[name] = check_absolute_path(f'Config value "{section}.{key}"', flat[name])
 
     cfg = argparse.Namespace(**flat)
     validate_config(cfg)
     return cfg
+
+
+# Keys added to SCHEMA after runs were made, with the value that reproduces the code those runs ran with. Used only to
+# read the config.yaml saved in an existing run directory (evaluation); experiment files must contain every key.
+KEYS_ADDED_LATER = {
+    ('model', 'latents_source'): 'decoder',
+    ('model', 'bin_values'): 'widths',
+    ('model', 'positional_embedding'): True,
+    ('trainer', 'checkpoint_every_n_epochs'): None,
+    ('model', 'aspp'): True,
+    ('model', 'decoder_skip'): True,
+}
+
+
+def build_run_config(raw):
+    """Config of an existing run from its saved config.yaml (nested dict). Keys added to the schema after the run
+    get the value of KEYS_ADDED_LATER; a key present in the file is never changed."""
+    raw = {section: dict(values or {}) for section, values in raw.items()}
+    for (section, key), value in KEYS_ADDED_LATER.items():
+        raw.setdefault(section, {}).setdefault(key, value)
+    return build_config(raw)
 
 
 # Whether a lower or higher value is better, keyed by the part of the metric name after the last '/'.
@@ -322,11 +356,20 @@ def validate_config(cfg):
         )
     if cfg.model_name == 'adaptive_depth' and round(cfg.num_bins ** 0.5) ** 2 != cfg.num_bins:
         raise ValueError(f'model.num_bins must be a perfect square for adaptive_depth, got {cfg.num_bins}')
+    if cfg.model_name == 'adaptive_depth' and not (cfg.aspp and cfg.decoder_skip):
+        # the adaptive model has no ASPP and its decoder switch is not wired: a false value would be silently ignored
+        raise ValueError('model.aspp and model.decoder_skip must be true for adaptive_depth (not supported)')
+    if cfg.num_transformer_layers < 0:
+        raise ValueError('model.num_transformer_layers must be >= 0')
+    if cfg.depth_loss == 'silog' and cfg.normalize_depth_loss:
+        raise ValueError('loss.depth_loss: silog is invariant to the depth scale; set loss.normalize_depth_loss: false')
     for name in ('loss_weight_semseg', 'loss_weight_depth', 'loss_weight_aux'):
         if getattr(cfg, name) < 0:
             raise ValueError(f'loss.{name} must be >= 0')
     if cfg.batch_size < 1 or cfg.num_epochs < 1:
         raise ValueError('optimization.batch_size and optimization.num_epochs must be >= 1')
+    if cfg.trainer_checkpoint_every_n_epochs is not None and cfg.trainer_checkpoint_every_n_epochs < 1:
+        raise ValueError('trainer.checkpoint_every_n_epochs must be null or >= 1')
     if not all(isinstance(i, int) and not isinstance(i, bool)
                for i in cfg.observe_train_ids + cfg.observe_valid_ids):
         raise TypeError('visualization.observe_*_ids must be lists of integers')
@@ -360,19 +403,20 @@ def load_config(argv=None):
         description='Train a model described by a YAML config file.',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument('--config', type=str, required=True, help='Path to the experiment YAML file')
+    parser.add_argument('--config', type=str, required=True, help='Absolute path to the experiment YAML file')
     parser.add_argument(
         'overrides', nargs='*', metavar='section.key=value',
         help='Override individual config values, e.g. optimization.optimizer_lr=0.001 experiment.tasks=[semseg]')
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
 
-    with open(os.path.expanduser(args.config)) as f:
+    config_path = check_absolute_path('--config', args.config)
+    with open(config_path) as f:
         raw = yaml.safe_load(f)
     if not isinstance(raw, dict):
-        raise ValueError(f'Config file {args.config} must contain a YAML mapping')
+        raise ValueError(f'Config file {config_path} must contain a YAML mapping')
 
     cfg = build_config(raw, parse_overrides(args.overrides))
-    cfg.config_path = os.path.abspath(args.config)
+    cfg.config_path = config_path
     return cfg
 
 

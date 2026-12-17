@@ -1,7 +1,7 @@
 import torch
 import torch.nn.functional as F
 
-from source.models.model_parts import Encoder, get_encoder_channel_counts, ASPP, DecoderDeeplabV3p
+from source.models.model_parts import Encoder, get_encoder_channel_counts, build_context_module, DecoderDeeplabV3p
 
 
 class ModelDeepLabV3PlusMultiTask(torch.nn.Module):
@@ -26,11 +26,13 @@ class ModelDeepLabV3PlusMultiTask(torch.nn.Module):
 
         ch_out_encoder_bottleneck, ch_out_encoder_4x = get_encoder_channel_counts(cfg.model_encoder_name)
 
+        # model.aspp / model.decoder_skip: ablation switches, applied to every task branch
         self.aspps = torch.nn.ModuleDict({
-            task: ASPP(ch_out_encoder_bottleneck, 256) for task in outputs_desc
+            task: build_context_module(ch_out_encoder_bottleneck, 256, use_aspp=cfg.aspp) for task in outputs_desc
         })
         self.decoders = torch.nn.ModuleDict({
-            task: DecoderDeeplabV3p(256, ch_out_encoder_4x, num_ch) for task, num_ch in outputs_desc.items()
+            task: DecoderDeeplabV3p(256, ch_out_encoder_4x, num_ch, use_skip=cfg.decoder_skip)
+            for task, num_ch in outputs_desc.items()
         })
 
     def forward(self, x):

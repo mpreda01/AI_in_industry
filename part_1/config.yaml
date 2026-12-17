@@ -1,14 +1,16 @@
 # Experiment configuration: multi-task semantic segmentation + monocular depth estimation.
 #
-# One experiment = one complete, versioned config file: copy this file to configs/<experiment>.yaml and edit it.
+# Reference file: documents every key. Its values are those of configs/adaptive_depth.yaml.
+# One experiment = one complete, versioned config file in configs/<experiment>.yaml; runs use those files.
 # Every key is required (there are no hidden defaults); unknown keys and wrong types are rejected at start-up.
-# Run with:
-#     python -m source.scripts.train --config config.yaml
-# Single values can be overridden from the command line, e.g. for a sweep:
-#     python -m source.scripts.train --config config.yaml optimization.optimizer_lr=0.001 experiment.tasks=[semseg]
+# Paths must be absolute, including the --config argument; relative paths are rejected.
+# Run with (from part_1/):
+#     python -m source.scripts.train --config /abs/path/to/part_1/configs/<experiment>.yaml
+# Single values can be overridden from the command line, e.g. for a quick test:
+#     python -m source.scripts.train --config /abs/path/to/part_1/configs/joint.yaml optimization.num_epochs=1
 #
 # Environment variables ($VAR / ${VAR}) are expanded when the file is loaded; an unset variable is an error.
-# Keys marked [OPEN] are open decisions from CLAUDE.md: the value is the template default, not a tuned choice.
+# Keys marked [OPEN] keep the template default, not a tuned value.
 # Full documentation: doc/training_system.md
 
 experiment:
@@ -23,15 +25,15 @@ experiment:
 
 # --- Paths ------------------------------------------------------------------------------------
 paths:
-  # Root of the dataset (contains train/ val/ test/). Read from the environment, never hardcoded.
-  dataset_root: ${DATASET_ROOT}
+  # Root of the processed dataset (contains train/ val/ test/), built by cluster/preprocess_synscapes.sbatch.
+  dataset_root: /scratch.hpc/marco.zocco2/industry/synscapes/processed
   # Each run creates <output_dir>/<experiment.name>_seed<seed>_<timestamp>/ and never overwrites another run.
-  output_dir: ${SAVEDIR}
+  output_dir: /scratch.hpc/marco.zocco2/industry/runs
 
 # --- Dataset ----------------------------------------------------------------------------------
 data:
   dataset: miniscapes           # Synscapes subset; the split (20000/2500/2500) is fixed by the directory layout
-  workers: 16
+  workers: 4                    # keep equal to the CPUs requested by the job
   workers_validation: 4
   batch_size_validation: 8
 
@@ -51,6 +53,14 @@ model:
   num_heads: 8                  # attention heads of the transformer blocks
   expansion: 2                  # MLP expansion in the transformer blocks
   num_transformer_layers: 2
+  latents_source: decoder       # decoder: 1/4-resolution decoder features | bottleneck: encoder output
+  bin_values: widths            # widths: softmax widths over the depth range, cumulative sum (AdaBins paper)
+                                # projection: each bin projected to a positive scalar depth
+  positional_embedding: true    # learnable embedding added to the bins in the transformer blocks
+
+  # DeepLabV3+ models only (baselines, joint, branched); must stay true for adaptive_depth.
+  aspp: true                    # false: 1x1 conv + BN + ReLU (bottleneck -> 256 channels) instead of ASPP (ablation)
+  decoder_skip: true            # false: the decoder refines the upsampled ASPP output without the 1/4 skip (ablation)
 
 # --- Optimization -----------------------------------------------------------------------------
 optimization:
@@ -71,7 +81,9 @@ loss:
   loss_weight_semseg: 0.5
   loss_weight_depth: 0.5
   loss_weight_aux: 1.0          # only used by models that define auxiliary losses (e.g. bin centers)
-  depth_loss: l1                # l1 | l2, over valid ground-truth pixels only
+  depth_loss: l1                # l1 | l2 | silog, over valid ground-truth pixels only
+                                # silog: scale-invariant log loss (gamma 0.15), per image;
+                                # it needs normalize_depth_loss: false
   # Divide the depth residual by the dataset's depth_meters_stddev (29.1264 m) before computing L1/L2.
   # Without this, raw meters-scale depth loss (O(1-10) m) dwarfs cross-entropy (O(0.1-2) nats) under equal
   # loss weights, so depth dominates the total gradient and hurts segmentation ("negative transfer") even
@@ -107,19 +119,21 @@ trainer:
   # metrics_task_depth/si_log_rmse (min) directly instead.
   checkpoint_monitor: metrics_task_depth/si_log_rmse #metrics_task_semseg/mean_iou for semseg task, metrics_task_depth/si_log_rmse for depth task
   checkpoint_mode: min           # si_log_rmse is an error metric: lower is better (mean_iou would need max)
-  save_last_checkpoint: true    # also keep last.ckpt, needed to resume training (doubles checkpoint disk usage)
+  save_last_checkpoint: true    # also keep the latest epoch as last-epochNN.ckpt (resume, final weights)
+  checkpoint_every_n_epochs: null  # null = off; N = also keep a checkpoint every N epochs (epochNN.ckpt)
   test_after_fit: true          # write test-split predictions with the best checkpoint (no test metrics)
 
 # --- Weights & Biases -------------------------------------------------------------------------
 wandb:
-  mode: online                  # online | offline (sync later) | disabled (no W&B logger, local CSV only)
+  mode: offline                 # online | offline (sync later) | disabled (no W&B logger, local CSV only)
   project: AI_in_industry
   entity: null                  # team/user name, or null for the default account
-  group: null                   # groups related runs (e.g. "joint" seeds) for comparison in the W&B UI
+  group: adaptive_depth         # groups related runs (the seeds of one experiment) in the W&B UI
   tags: []
   notes: null
-  # File holding the API key (never commit a real key). The WANDB_API_KEY environment variable wins.
-  key_file: wandb.key
+  # Absolute path of a file holding the API key, or null (never commit a real key). WANDB_API_KEY wins.
+  # Offline mode needs no key.
+  key_file: null
 
 # --- Visualization (W&B images of predictions) ------------------------------------------------
 visualization:

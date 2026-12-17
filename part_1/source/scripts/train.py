@@ -108,6 +108,37 @@ def _to_float(value):
     return float(value) if torch.is_tensor(value) or isinstance(value, (int, float)) else str(value)
 
 
+def build_checkpoint_callbacks(cfg):
+    """Best checkpoint by the monitor (best-epochNN.ckpt, first in the list); the latest epoch (last-epochNN.ckpt) if
+    trainer.save_last_checkpoint; every N epochs (epochNN.ckpt) if trainer.checkpoint_every_n_epochs.
+
+    The latest epoch has its own callback without monitor: Lightning's save_last writes last.ckpt only when a new best
+    checkpoint is saved, so last.ckpt would be a copy of the best one, not the latest epoch."""
+    dirpath = os.path.join(cfg.run_dir, 'checkpoints')
+    callbacks = [ModelCheckpoint(
+        dirpath=dirpath,
+        filename='best-epoch{epoch:02d}',
+        auto_insert_metric_name=False,
+        monitor=cfg.trainer_checkpoint_monitor,
+        mode=cfg.trainer_checkpoint_mode,
+        save_top_k=1,
+    )]
+    if cfg.trainer_save_last_checkpoint:
+        callbacks.append(ModelCheckpoint(
+            dirpath=dirpath, filename='last-epoch{epoch:02d}', auto_insert_metric_name=False,
+            monitor=None, save_top_k=1, every_n_epochs=1,
+            # no effect without a monitor; only makes the callback's state key differ from the periodic callback's
+            # (Lightning refuses two ModelCheckpoint callbacks with the same state key)
+            mode='max',
+        ))
+    if cfg.trainer_checkpoint_every_n_epochs is not None:
+        callbacks.append(ModelCheckpoint(
+            dirpath=dirpath, filename='epoch{epoch:02d}', auto_insert_metric_name=False,
+            monitor=None, save_top_k=-1, every_n_epochs=cfg.trainer_checkpoint_every_n_epochs,
+        ))
+    return callbacks
+
+
 def main(argv=None):
     cfg = load_config(argv)
     seed_everything(cfg.seed, workers=True)
@@ -119,21 +150,14 @@ def main(argv=None):
 
     model = ExperimentMultiTask(cfg)
 
-    checkpoint_callback = ModelCheckpoint(
-        dirpath=os.path.join(cfg.run_dir, 'checkpoints'),
-        filename='best-epoch{epoch:02d}',
-        auto_insert_metric_name=False,
-        monitor=cfg.trainer_checkpoint_monitor,
-        mode=cfg.trainer_checkpoint_mode,
-        save_top_k=1,
-        save_last=cfg.trainer_save_last_checkpoint,
-    )
+    checkpoint_callbacks = build_checkpoint_callbacks(cfg)
+    checkpoint_callback = checkpoint_callbacks[0]  # best checkpoint by the monitor
 
     use_amp = cfg.optimizer_float_16 and torch.cuda.is_available()
     trainer = Trainer(
         default_root_dir=cfg.run_dir,
         logger=build_loggers(cfg, run_info),
-        callbacks=[checkpoint_callback],
+        callbacks=checkpoint_callbacks,
         accelerator=cfg.trainer_accelerator,
         devices=cfg.trainer_devices,
         max_epochs=cfg.num_epochs,

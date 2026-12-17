@@ -10,7 +10,7 @@ from source.models import ModelDeepLabV3Plus, ModelDeepLabV3PlusMultiTask
 
 @pytest.mark.parametrize('encoder', ['resnet18', 'resnet34'])
 def test_joint_model_output_shapes(encoder):
-    cfg = Namespace(model_encoder_name=encoder, pretrained=False)
+    cfg = Namespace(model_encoder_name=encoder, pretrained=False, aspp=True, decoder_skip=True)
     model = ModelDeepLabV3Plus(cfg, {'semseg': 19, 'depth': 1})
     out = model(torch.randn(2, 3, 64, 128))
     assert out['semseg'].shape == (2, 19, 64, 128)
@@ -20,7 +20,7 @@ def test_joint_model_output_shapes(encoder):
 
 @pytest.mark.parametrize('encoder', ['resnet18', 'resnet34'])
 def test_branched_model_output_shapes_and_separate_heads(encoder):
-    cfg = Namespace(model_encoder_name=encoder, pretrained=False)
+    cfg = Namespace(model_encoder_name=encoder, pretrained=False, aspp=True, decoder_skip=True)
     model = ModelDeepLabV3PlusMultiTask(cfg, {'semseg': 19, 'depth': 1})
     out = model(torch.randn(2, 3, 64, 128))
     assert out['semseg'].shape == (2, 19, 64, 128)
@@ -33,7 +33,7 @@ def test_branched_model_output_shapes_and_separate_heads(encoder):
 
 
 def test_branched_model_single_task_only_builds_that_head():
-    cfg = Namespace(model_encoder_name='resnet18', pretrained=False)
+    cfg = Namespace(model_encoder_name='resnet18', pretrained=False, aspp=True, decoder_skip=True)
     model = ModelDeepLabV3PlusMultiTask(cfg, {'depth': 1})
     out = model(torch.randn(2, 3, 64, 128))
     assert set(out) == {'depth'} and set(model.aspps) == {'depth'}

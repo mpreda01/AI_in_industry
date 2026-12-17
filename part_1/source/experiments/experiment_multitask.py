@@ -8,7 +8,7 @@ from torch.utils.data import DataLoader
 from torch.utils.data.dataloader import default_collate
 
 from source.datasets.definitions import *
-from source.losses import CrossEntropyLoss, MaskedDepthRegressionLoss
+from source.losses import CrossEntropyLoss, build_depth_loss
 from source.utils.metrics import MetricsSemseg, MetricsDepth
 from source.utils.helpers import resolve_optimizer, resolve_dataset_class, resolve_model_class, resolve_lr_scheduler
 from source.utils.transforms import get_transforms
@@ -97,8 +97,9 @@ class ExperimentMultiTask(pl.LightningModule):
             # see MaskedDepthRegressionLoss docstring: normalizing brings the raw meters-scale loss
             # to the same order of magnitude as cross-entropy, so loss_weight_semseg/depth mean what
             # they say instead of being swamped by the unit mismatch between the two tasks.
+            # (silog is scale-invariant: the config loader requires normalize_depth_loss: false with it)
             depth_scale = self.depth_meters_stddev if cfg.normalize_depth_loss else 1.0
-            self.loss_fns[MOD_DEPTH] = MaskedDepthRegressionLoss(kind=cfg.depth_loss, scale=depth_scale)
+            self.loss_fns[MOD_DEPTH] = build_depth_loss(cfg.depth_loss, scale=depth_scale)
             self.loss_weights[MOD_DEPTH] = cfg.loss_weight_depth
             self.metrics[MOD_DEPTH] = MetricsDepth()
 
