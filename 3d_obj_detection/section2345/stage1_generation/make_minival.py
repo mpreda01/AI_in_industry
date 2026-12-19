@@ -1,8 +1,3 @@
-"""
-Plan step 5: project2_minival.h5/.txt = fixed-seed random subset of the val frames (for the laptop / CPU debugging).
-
-usage: python -I make_minival.py --root $WORK/kitti/project2_stage1 [--n 250] [--seed 0]
-"""
 import argparse
 from pathlib import Path
 

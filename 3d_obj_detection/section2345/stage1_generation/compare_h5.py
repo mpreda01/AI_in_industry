@@ -1,5 +1,5 @@
 """
-Regression check of the Euler OpenPCDet build: frames of a re-extracted project2_val.h5 must match the reference
+Regression check of the OpenPCDet build: frames of a re-extracted project2_val.h5 must match the reference
 (Leonardo) file. xyz / intensity / target must be identical (same seeded sampling, same labels); features,
 seg (float score) and detections may differ by GPU float noise only (and near-tied rows may swap order).
 

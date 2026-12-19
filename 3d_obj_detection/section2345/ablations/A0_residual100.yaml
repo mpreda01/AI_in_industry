@@ -1,8 +1,5 @@
-# Course: Computer Vision and Artificial Intelligence for Autonomous Cars, ETH Zurich
-# Material for Project 2
-
-name: 'A0_residual100'  # optional: config_residual.yaml re-run on this cluster (the Leonardo run residual100 is the reference)
-group_id: 00 # TODO
+name: 'A0_residual100'  # optional: config_residual.yaml re-run on this cluster (the run residual100 is the reference)
+group_id: 00
 
 data:
     root_dir: '$STAGE2_DATA'   # stage-1 h5 files, set in ablations/train_euler.sh
@@ -53,6 +50,5 @@ trainer:
     check_val_every_n_epoch: 1
     # resume: python train.py --resume <eval.output_dir>/<run_name>   (Lightning 2.x: no resume_from_checkpoint)
     num_sanity_val_steps: 0
-    # Uncomment the following options if you want to try out framework changes without training too long
 #    limit_train_batches: 10
 #    log_every_n_steps: 5

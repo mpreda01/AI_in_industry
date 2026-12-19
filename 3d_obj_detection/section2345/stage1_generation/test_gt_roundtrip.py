@@ -1,5 +1,5 @@
 """
-Required unit test (plan section 3): convert OpenPCDet's gt_boxes_lidar back to the course's camera-frame rows
+Required unit test: convert OpenPCDet's gt_boxes_lidar back to the course's camera-frame rows
 and compare with the raw label_2 values. Must pass (max abs error < 1e-2) before extraction.
 
 usage: python -I test_gt_roundtrip.py [--split val] [--max_frames N]
@@ -33,7 +33,7 @@ def main():
     for info in infos:
         idx = info['point_cloud']['lidar_idx']
         annos = info['annos']
-        n_obj = annos['gt_boxes_lidar'].shape[0]  # DontCare excluded, listed last
+        n_obj = annos['gt_boxes_lidar'].shape[0]
         car = annos['name'][:n_obj] == 'Car'
         calib = calibration_kitti.Calibration(os.path.join(PCDET_KITTI, 'training/calib', f'{idx}.txt'))
         pred = lidar_boxes_to_rows(annos['gt_boxes_lidar'][car], np.ones(car.sum()), calib,
