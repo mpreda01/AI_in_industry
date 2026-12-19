@@ -1,6 +1,3 @@
-# Course: Computer Vision and Artificial Intelligence for Autonomous Cars, ETH Zurich
-# Material for Project 2
-
 import numpy as np
 import wandb
 

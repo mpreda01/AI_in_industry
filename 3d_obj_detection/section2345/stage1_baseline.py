@@ -3,7 +3,7 @@ Baseline for Task 2.6: AP of the stage-1 proposals with their own scores, throug
 (score >= eval.t_score -> BEV NMS eval.t_nms -> save_detections -> compute_map at IoU 0.5 and 0.7).
 Same computation as evaluate() in tasks_walkthrough.ipynb (section 2.5.2). CPU only.
 
-usage (from problem2_and_3/): python stage1_baseline.py [--split val] [--config_path config.yaml] [--cls Pedestrian]
+usage (from section2345/): python stage1_baseline.py [--split val] [--config_path config.yaml] [--cls Pedestrian]
 --cls Pedestrian / Cyclist reads project2_<split>_<cls>.h5; overlaps (0.5, 0.7) then mean IoU 0.25 / 0.5.
 '''
 import argparse

@@ -1,11 +1,8 @@
-# Course: Computer Vision and Artificial Intelligence for Autonomous Cars, ETH Zurich
-# Material for Project 2
-
 name: 'baseline'
-group_id: 00 # TODO
+group_id: 00 
 
 data:
-    root_dir: '/leonardo_work/EUHPC_D35_212/kitti/project2_stage1'   # Leonardo: stage-1 data (stage1_generation/)
+    root_dir: '/leonardo_work/EUHPC_D35_212/kitti/project2_stage1'   # stage-1 data (stage1_generation/)
     batch_size: 6
     delta: 1.0                  # Task 2a: Extension of the bounding boxes
     max_points: 512             # Task 2b: Maximum points per pooled region
@@ -52,6 +49,5 @@ trainer:
     check_val_every_n_epoch: 1
     # resume: python train.py --resume <eval.output_dir>/<run_name>   (Lightning 2.x: no resume_from_checkpoint)
     num_sanity_val_steps: 0
-    # Uncomment the following options if you want to try out framework changes without training too long
 #    limit_train_batches: 10
 #    log_every_n_steps: 5

@@ -1,8 +1,6 @@
 '''
 Validation AP of ablation runs from their offline wandb logs: best epoch (by moderate AP@0.7, as the checkpoint)
 and last epoch. A resumed run has several offline-run folders: all are merged, by epoch.
-Run from problem2_and_3/ (Euler):
-    source ablations/env_euler.sh; python ablations/collect_results.py [run folders, default: all of $STAGE2_RUNS]
 '''
 import glob
 import json

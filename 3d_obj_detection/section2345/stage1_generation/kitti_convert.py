@@ -1,7 +1,7 @@
 """
 Conversions between OpenPCDet's LiDAR-frame boxes and the course's KITTI camera-frame (K, 15) rows.
 
-Course row layout (numeric part of a KITTI label line, see problem2_and_3/dataset.py and utils/eval.py):
+Course row layout (numeric part of a KITTI label line, see section2345/dataset.py and utils/eval.py):
     0 truncated, 1 occluded, 2 alpha, 3-6 bbox2d (l, t, r, b), 7 h, 8 w, 9 l, 10 x, 11 y, 12 z, 13 ry, 14 score
 (x, y, z) is the bottom-face center in the rectified cam-0 frame.
 """

@@ -1,10 +1,9 @@
 # Ablations A–D and PointPainting (P) of the stage-2 refinement
 
 All runs: same data, sampling, network, losses, optimiser and 100-epoch schedule (learning rate halved at
-epochs 30, 60, 90) as the two reference runs on Leonardo: `baseline100` (template, `config_100ep.yaml`) and
+epochs 30, 60, 90): `baseline100` (template, `config_100ep.yaml`) and
 `residual100` (full proposal-relative model, `config_residual.yaml`). With default options the code is
-identical to the one of `residual100`, so A0 need not be re-run; re-running it on Euler only measures the
-run-to-run (and hardware) noise. Report the best epoch (by moderate AP@0.7, as the checkpoint) **and** the final
+identical to the one of `residual100`, so A0 need not be re-run. Report the best epoch (by moderate AP@0.7, as the checkpoint) **and** the final
 epoch, because the best epoch is picked on val.
 
 ## A: what makes the proposal-relative model work?
@@ -79,24 +78,3 @@ Both runs use the C1 setting (delta 0); compare with C1_delta0 and C1_delta0_see
 |---|---|---|
 | P1_paint_car | stage-1 features + P(car) | 129 |
 | P2_paint19 | stage-1 features + 19 class probabilities | 147 |
-
-## How to run (Euler, from `problem2_and_3/`)
-
-One-time setup:
-1. `bash ablations/setup_euler.sh` on a login node: venv on top of the cluster's torch module, with
-   `pointnet2_ops` compiled for the 2080 Ti / A100 / 3090 / 4090 GPUs. Everything goes under
-   `STAGE2_ROOT` (default `$SCRATCH/stage2`, see `ablations/env_euler.sh`).
-   If the compile is interrupted, rebuild as a CPU job: `sbatch ablations/build_pointnet2_euler.sh`.
-   GPU check without data: `PYTHONPATH=..:. python tests/test_model_gpu.py` on a GPU node.
-2. Copy the stage-1 data from Leonardo into `$STAGE2_ROOT/data`: `project2_{train,val,minival}.h5` and
-   `.txt` from `/leonardo_work/EUHPC_D35_212/kitti/project2_stage1/` (about 35 GB).
-
-Then:
-```bash
-PYTHONPATH=..:. python tests/test_ablation.py      # CPU, no data
-bash ablations/submit_euler.sh --smoke              # every config: 20 train batches + 20 val frames
-bash ablations/submit_euler.sh                      # A1-A4, B1-B3: 100 epochs each, one RTX 4090 each (--gpus=rtx_4090:1)
-bash ablations/submit_euler.sh ablations/A1_*.yaml  # or a subset (A0 only when named)
-sbatch ablations/train_euler.sh --resume $SCRATCH/stage2/runs/<run_name>   # continue a run stopped at 24 h
-```
-Logs: `problem2_and_3/logs/`. Runs, checkpoints and offline wandb logs: `$SCRATCH/stage2/runs/<run_name>/`.

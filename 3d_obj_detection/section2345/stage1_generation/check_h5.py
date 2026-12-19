@@ -20,7 +20,7 @@ import torch
 
 HERE = Path(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, str(HERE))
-from kitti_convert import rows_to_lidar_boxes  # noqa: E402
+from kitti_convert import rows_to_lidar_boxes
 
 KITTI = Path(os.environ['WORK']) / 'kitti/training'
 EXPECTED = {'xyz': ((16384, 3), np.float32), 'intensity': ((16384,), np.float32),

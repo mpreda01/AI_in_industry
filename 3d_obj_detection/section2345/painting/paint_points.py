@@ -8,7 +8,6 @@ each point falls on. The result goes to a separate file next to the split's h5 (
 Points that project outside the image get all-zero probabilities. Stage 2 reads them through data.point_features
 ('paint': 19 channels, 'paint_car': P(car) only; see dataset.py).
 
-    source ablations/env_euler.sh
     python painting/paint_points.py --ckpt <part-1 run>/checkpoints/best-epoch49.ckpt --splits train val minival
 '''
 import argparse

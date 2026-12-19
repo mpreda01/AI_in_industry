@@ -1,6 +1,6 @@
 """
 Run OpenPCDet's pretrained PointRCNN stage 1 (PointNet++ backbone + point head + proposal NMS) on KITTI
-and write the course's project2_{split}.h5/.txt files (format: STAGE1_PLAN_LEONARDO.md, section 2).
+and write the course's project2_{split}.h5/.txt files.
 
 - One class per run (--cls, default Car): proposals are decoded with that class's mean size and ranked by its logit
   only (equivalent to masking the other logits before the proposal layer), so the whole NMS budget goes to it.
@@ -12,7 +12,6 @@ and write the course's project2_{split}.h5/.txt files (format: STAGE1_PLAN_LEONA
 - Resumable: frames whose group has attrs['complete'] are skipped; incomplete groups are rewritten.
 
 usage: python -I extract_stage1.py --split val --out_dir $WORK/kitti/project2_stage1 [--cls Pedestrian]
-OpenPCDet and the checkpoint are looked up under $PCDET_ROOT (default $WORK/pcdet, the Leonardo layout).
 """
 import argparse
 import copy
@@ -27,7 +26,7 @@ from easydict import EasyDict
 from torch.utils.data import DataLoader, Dataset
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kitti_convert import lidar_boxes_to_rows, read_label_2, N_COLS  # noqa: E402
+from kitti_convert import lidar_boxes_to_rows, read_label_2, N_COLS
 
 PCDET_ROOT = Path(os.environ.get('PCDET_ROOT') or Path(os.environ.get('WORK', '.')) / 'pcdet')
 OPENPCDET = PCDET_ROOT / 'OpenPCDet'

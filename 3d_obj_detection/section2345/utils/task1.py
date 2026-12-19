@@ -1,14 +1,5 @@
 import numpy as np
 
-# Corner order (same as problem1/3dvis.py):
-#     1 -------- 0          top face    (y = y_c - h)
-#    /|         /|
-#   2 -------- 3 .
-#   | |        | |
-#   . 5 -------- 4          bottom face (y = y_c)
-#   |/         |/
-#   6 -------- 7
-# Length runs along the box's local x axis, width along its local z axis; 4-5 is the front edge.
 _CORNER_X = np.array([1, 1, -1, -1, 1, 1, -1, -1]) * 0.5
 _CORNER_Y = np.array([-1, -1, -1, -1, 0, 0, 0, 0])
 _CORNER_Z = np.array([-1, 1, 1, -1, -1, 1, 1, -1]) * 0.5
