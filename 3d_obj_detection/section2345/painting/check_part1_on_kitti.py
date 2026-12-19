@@ -14,7 +14,6 @@ so a car at the same distance looks 2.2x smaller in KITTI. Each frame is therefo
 fx_synscapes / fx_kitti ("focal-matched"), and the native-resolution depth is also reported multiplied by
 fx_kitti / fx_synscapes ("focal-corrected"). SI-log RMSE ignores a global scale, so that correction cannot change it.
 
-    source ablations/env_euler.sh
     python painting/check_part1_on_kitti.py --ckpt <part-1 run>/checkpoints/best-epoch49.ckpt
 '''
 import argparse
