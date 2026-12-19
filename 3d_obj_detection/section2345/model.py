@@ -1,6 +1,3 @@
-# Course: Computer Vision and Artificial Intelligence for Autonomous Cars, ETH Zurich
-# Material for Project 2
-
 import torch
 import torch.nn as nn
 from pointnet2_ops.pointnet2_modules import PointnetSAModule

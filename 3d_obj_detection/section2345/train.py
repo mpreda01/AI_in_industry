@@ -1,6 +1,3 @@
-# Course: Computer Vision and Artificial Intelligence for Autonomous Cars, ETH Zurich
-# Material for Project 2
-
 import os
 import sys
 import argparse
@@ -27,7 +24,7 @@ from utils.task4 import RegressionLoss, ClassificationLoss
 from utils.eval import generate_final_predictions, save_detections, generate_submission, compute_map
 from utils.vis import point_scene
 
-# Leonardo port (Lightning 2.x, single A100): number of DataLoader workers = CPUs allocated by SLURM
+# number of DataLoader workers = CPUs allocated by SLURM
 # (os.cpu_count() returns all the node's cores).
 NUM_WORKERS = int(os.environ.get('SLURM_CPUS_PER_TASK', 4))
 
@@ -161,7 +158,7 @@ class LitModel(pl.LightningModule):
 def train(config, run_name, ckpt_path=None):
     if config.get('seed') is not None:   # optional: repeat a run with another seed (unset = unseeded, as before)
         pl.seed_everything(config['seed'], workers=True)
-    # Offline on Leonardo compute nodes (WANDB_MODE=offline in the SLURM script), synced later from a login node.
+    # Offline on cluster compute nodes (WANDB_MODE=offline in the SLURM script), synced later from a login node.
     # id=run_name + resume='allow' continues the same wandb run when resuming from a checkpoint.
     wandb_logger = WandbLogger(
         name=run_name,

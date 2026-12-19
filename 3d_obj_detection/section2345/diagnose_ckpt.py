@@ -4,7 +4,7 @@ Compares the network's boxes with the stage-1 proposals they refine, per box par
 Then computes AP for 4 combinations of {proposal, refined} boxes x {stage-1, network} scores, to tell whether
 a low AP comes from the regression or from the classification head.
 
-usage (from problem2_and_3/, GPU node): python diagnose_ckpt.py <ckpt> [--split minival]
+usage (from section2345/, GPU node): python diagnose_ckpt.py <ckpt> [--split minival]
 '''
 import argparse
 import os
